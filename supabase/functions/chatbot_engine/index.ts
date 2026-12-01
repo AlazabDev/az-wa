@@ -50,6 +50,80 @@ interface ChatbotRule {
   is_active: boolean;
 }
 
+const MAX_REGEX_LENGTH = 256;
+const MAX_REGEX_INPUT_LENGTH = 4096;
+
+type RegexGroupState = { hasQuantifier: boolean; hasAlternation: boolean };
+
+function quantifierEndAt(pattern: string, index: number): number | null {
+  const current = pattern[index];
+  if (current === "*" || current === "+" || current === "?") return index;
+  if (current !== "{") return null;
+  const close = pattern.indexOf("}", index + 1);
+  if (close < 0 || !/^\d+(?:,\d*)?$/.test(pattern.slice(index + 1, close))) return null;
+  return close;
+}
+
+function isSafeRegexPattern(pattern: string): boolean {
+  if (!pattern || pattern.length > MAX_REGEX_LENGTH || /\\[1-9]/.test(pattern)) return false;
+
+  const groups: RegexGroupState[] = [];
+  let inCharacterClass = false;
+  let escaped = false;
+
+  for (let index = 0; index < pattern.length; index += 1) {
+    const current = pattern[index];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (current === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (inCharacterClass) {
+      if (current === "]") inCharacterClass = false;
+      continue;
+    }
+    if (current === "[") {
+      inCharacterClass = true;
+      continue;
+    }
+    if (current === "(") {
+      if (pattern[index + 1] === "?" && pattern[index + 2] !== ":") return false;
+      groups.push({ hasQuantifier: false, hasAlternation: false });
+      if (pattern[index + 1] === "?") index += 2;
+      continue;
+    }
+    if (current === ")") {
+      const group = groups.pop();
+      if (!group) return false;
+      const nextQuantifier = quantifierEndAt(pattern, index + 1);
+      if (nextQuantifier !== null && (group.hasQuantifier || group.hasAlternation)) return false;
+      const parent = groups[groups.length - 1];
+      if (parent) {
+        parent.hasQuantifier ||= group.hasQuantifier || nextQuantifier !== null;
+        parent.hasAlternation ||= group.hasAlternation;
+      }
+      continue;
+    }
+    if (current === "|") {
+      const group = groups[groups.length - 1];
+      if (group) group.hasAlternation = true;
+      continue;
+    }
+    const quantifierEnd = quantifierEndAt(pattern, index);
+    if (quantifierEnd !== null) {
+      if (index > 0 && "*+?}".includes(pattern[index - 1] ?? "")) return false;
+      const group = groups[groups.length - 1];
+      if (group) group.hasQuantifier = true;
+      index = quantifierEnd;
+    }
+  }
+
+  return !escaped && !inCharacterClass && groups.length === 0;
+}
+
 // ─── Supabase ─────────────────────────────────────────────────────────────────
 
 function makeSupabase() {
@@ -166,7 +240,7 @@ function findMatchingRule(
   text: string,
   isFirstMessage: boolean,
 ): ChatbotRule | null {
-  const normalizedText = text.trim().toLowerCase();
+  const normalizedText = text.trim().slice(0, MAX_REGEX_INPUT_LENGTH).toLowerCase();
 
   for (const rule of rules) {
     switch (rule.trigger_type) {
@@ -185,7 +259,9 @@ function findMatchingRule(
 
       case "regex": {
         try {
-          const re = new RegExp(rule.trigger_value ?? "", "i");
+          const pattern = rule.trigger_value ?? "";
+          if (!isSafeRegexPattern(pattern)) break;
+          const re = new RegExp(pattern, "i");
           if (re.test(normalizedText)) return rule;
         } catch {
           // Ignore bad regex

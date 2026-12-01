@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
 import { isTrustedServiceRequest } from "../_shared/access-control.ts";
+import {
+  isSupportedWhatsAppMime,
+  MAX_WHATSAPP_MEDIA_BYTES,
+  readMediaResponse,
+} from "../_shared/media-limits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -176,16 +181,20 @@ async function processMedia(supabase: any, job: any) {
   if (!mediaInfoRes.ok || !mediaInfo.url) {
     throw new Error(`Failed to get media info: ${JSON.stringify(mediaInfo.error || {})}`);
   }
+  if (typeof mediaInfo.file_size === "number" && mediaInfo.file_size > MAX_WHATSAPP_MEDIA_BYTES) {
+    throw new Error("WhatsApp media exceeds the 25 MiB limit");
+  }
+  if (!isSupportedWhatsAppMime(mediaInfo.mime_type)) {
+    throw new Error("WhatsApp media type is not supported");
+  }
 
   // Download media
   const mediaRes = await fetch(mediaInfo.url, {
     headers: { Authorization: `Bearer ${waAccessToken}` },
   });
 
-  if (!mediaRes.ok) throw new Error(`Failed to download media: ${mediaRes.status}`);
-
-  const mediaBuffer = await mediaRes.arrayBuffer();
-  const mediaBytes = new Uint8Array(mediaBuffer);
+  if (!mediaRes.ok || !mediaRes.body) throw new Error(`Failed to download media: ${mediaRes.status}`);
+  const mediaBytes = await readMediaResponse(mediaRes);
 
   // Generate storage key
   const ext = (mediaInfo.mime_type || "application/octet-stream").split("/").pop() || "bin";

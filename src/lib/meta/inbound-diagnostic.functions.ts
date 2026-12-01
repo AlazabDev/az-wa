@@ -43,7 +43,7 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
     // 1. التحقق من صلاحية المستخدم ودوره الإداري
     const { data: membership } = await context.supabase
       .from("organization_members")
-      .select("organization_id, role")
+      .select("organization_id")
       .eq("user_id", context.userId)
       .eq("status", "active")
       .limit(1)
@@ -53,11 +53,15 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
       throw new Error("No active organization membership found.");
     }
 
+    const orgId = membership.organization_id;
+    const { data: isAdmin, error: permissionError } = await context.supabase.rpc(
+      "azwa_has_org_permission",
+      { p_org_id: orgId, p_permission: "users.manage" },
+    );
     // منع الأعضاء العاديين من تشغيل التشخيص وحقن رسائل تجريبية
-    if (!["owner", "admin"].includes(membership.role ?? "")) {
+    if (permissionError || !isAdmin) {
       throw new Error("Only organization administrators can execute inbound diagnostics.");
     }
-    const orgId = membership.organization_id;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveCredential } = await import("@/lib/meta/graph.server");

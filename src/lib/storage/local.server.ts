@@ -1,11 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createWriteStream } from "node:fs";
 
 export const LOCAL_PROVIDER = "local";
+export const MAX_LOCAL_MEDIA_BYTES = 25 * 1024 * 1024;
 
 // المجلد الأساسي لتخزين الوسائط
 const STORAGE_ROOT = path.resolve(process.env["LOCAL_STORAGE_DIR"] || "./storage/media");
@@ -51,6 +52,9 @@ export async function putLocalObject({
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
 
   if (Buffer.isBuffer(body) || body instanceof Uint8Array) {
+    if (body.byteLength > MAX_LOCAL_MEDIA_BYTES) {
+      throw new Error("Media exceeds the 25 MiB limit");
+    }
     await fs.writeFile(fullPath, body);
     return { key, size: body.byteLength };
   }
@@ -61,11 +65,30 @@ export async function putLocalObject({
       ? Readable.fromWeb(body as import("node:stream/web").ReadableStream)
       : (body as NodeJS.ReadableStream);
 
+  let size = 0;
+  const sizeLimit = new Transform({
+    transform(chunk, _encoding, callback) {
+      const chunkSize = Buffer.isBuffer(chunk)
+        ? chunk.byteLength
+        : chunk instanceof Uint8Array
+          ? chunk.byteLength
+          : Buffer.byteLength(String(chunk));
+      size += chunkSize;
+      if (size > MAX_LOCAL_MEDIA_BYTES) {
+        callback(new Error("Media exceeds the 25 MiB limit"));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
   const writeStream = createWriteStream(fullPath);
-  await pipeline(nodeStream, writeStream);
-
-  const stats = await fs.stat(fullPath);
-  return { key, size: stats.size };
+  try {
+    await pipeline(nodeStream, sizeLimit, writeStream);
+    return { key, size };
+  } catch (error) {
+    await fs.unlink(fullPath).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**

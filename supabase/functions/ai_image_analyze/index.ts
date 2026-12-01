@@ -38,6 +38,17 @@ Deno.serve(async (req: Request) => {
     const { image_url, image_base64, image_buffer, caption, conversation_id, request_id } =
       input as Record<string, unknown>;
 
+    if (
+      request_id !== undefined &&
+      request_id !== null &&
+      (typeof request_id !== "string" ||
+        !request_id.trim() ||
+        typeof conversation_id !== "string" ||
+        !conversation_id.trim())
+    ) {
+      return createErrorResponse("A request_id requires its conversation_id", 400);
+    }
+
     let organizationId: string | null = null;
     let requiredPermission = "media.read";
     if (conversation_id !== undefined && conversation_id !== null) {
@@ -185,7 +196,23 @@ async function saveAnalysisToConversation(
 
   // إذا كان هناك طلب صيانة، قم بتحديثه
   if (requestId) {
-    const { error: reqError } = await supabase
+    const { data: maintenanceRequest, error: requestLookupError } = await supabase
+      .from("maintenance_requests")
+      .select("*")
+      .eq("id", requestId)
+      .maybeSingle();
+
+    if (
+      requestLookupError ||
+      !maintenanceRequest ||
+      maintenanceRequest.conversation_id !== conversationId ||
+      (maintenanceRequest.organization_id && maintenanceRequest.organization_id !== organizationId)
+    ) {
+      console.error("Maintenance request was not scoped to the authorized conversation");
+      return;
+    }
+
+    let updateRequest = supabase
       .from("maintenance_requests")
       .update({
         ai_analysis: analysis,
@@ -193,7 +220,13 @@ async function saveAnalysisToConversation(
         urgency: analysis.urgency,
         description: analysis.description,
       })
-      .eq("id", requestId);
+      .eq("id", requestId)
+      .eq("conversation_id", conversationId);
+    if (maintenanceRequest.organization_id) {
+      updateRequest = updateRequest.eq("organization_id", organizationId);
+    }
+
+    const { error: reqError } = await updateRequest;
 
     if (reqError) {
       console.error("Error updating maintenance request:", reqError);

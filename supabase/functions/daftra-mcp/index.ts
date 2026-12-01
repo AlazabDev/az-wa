@@ -162,6 +162,14 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
         ? "users.manage"
         : moduleName.startsWith("clients/") && method !== "GET"
           ? "contacts.manage"
+          : moduleName.startsWith("hr/employee-asset/") && method !== "GET"
+            ? "users.manage"
+            : (moduleName.startsWith("multi-entity-request/") ||
+                  moduleName.startsWith("payment-gateways/")) &&
+                method !== "GET"
+              ? "integrations.manage"
+              : moduleName.startsWith("work-orders/") && method === "DELETE"
+                ? "integrations.manage"
           : null;
 
     if (requiresPermission) {

@@ -37,6 +37,9 @@ Deno.serve(async (req) => {
     if (!tenant_id || !media_id) {
       return json({ error: "tenant_id and media_id are required" }, 400);
     }
+    if (mode !== "soft" && mode !== "hard") {
+      return json({ error: "mode must be soft or hard" }, 400);
+    }
 
     // Check role
     const { data: membership } = await serviceClient

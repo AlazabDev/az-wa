@@ -84,6 +84,40 @@ export const sendTextMessage = createServerFn({ method: "POST" })
     if (recipient.length < 7 || recipient.length > 20)
       throw new Error("A valid WhatsApp recipient is required");
 
+    if (!data.conversationId) {
+      if (data.contactId) {
+        const { data: contact, error: contactError } = await supabaseRuntimeAdmin
+          .from("contacts")
+          .select("id, phone")
+          .eq("organization_id", number.organization_id)
+          .eq("id", data.contactId)
+          .maybeSingle();
+        if (contactError) throw new Error(contactError.message);
+        if (!contact) throw new Error("Contact is not available in this organization");
+
+        const { data: channels, error: channelError } = await supabaseRuntimeAdmin
+          .from("contact_channels")
+          .select("address")
+          .eq("organization_id", number.organization_id)
+          .eq("contact_id", data.contactId)
+          .eq("channel_type", "whatsapp");
+        if (channelError) throw new Error(channelError.message);
+        const contactAddresses = [contact.phone, ...(channels ?? []).map((channel) => channel.address)];
+        if (!contactAddresses.some((address) => normalizeRecipient(address ?? "") === recipient)) {
+          throw new Error("Recipient does not match the selected contact");
+        }
+        verifiedContactId = data.contactId;
+      } else {
+        const { data: canManageUsers, error: adminPermissionError } = await context.supabase.rpc(
+          "azwa_has_org_permission",
+          { p_org_id: number.organization_id, p_permission: "users.manage" },
+        );
+        if (adminPermissionError || !canManageUsers) {
+          throw new Error("Only organization administrators may message a new recipient");
+        }
+      }
+    }
+
     const requestPayload = {
       messaging_product: "whatsapp",
       recipient_type: "individual",

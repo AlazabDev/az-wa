@@ -130,15 +130,11 @@ export const sendTemplateMessage = createServerFn({ method: "POST" })
     const organizationId = number.organization_id;
 
     // التحقق من صلاحيات العضو أو وجود الرقم ضمن جهات الاتصال المسجلة
-    const { data: member } = await context.supabase
-      .from("organization_members")
-      .select("role")
-      .eq("organization_id", organizationId)
-      .eq("user_id", context.userId)
-      .eq("status", "active")
-      .maybeSingle();
-
-    const isAdmin = member && ["owner", "admin"].includes(member.role);
+    const { data: isAdmin, error: adminPermissionError } = await context.supabase.rpc(
+      "azwa_has_org_permission",
+      { p_org_id: organizationId, p_permission: "users.manage" },
+    );
+    if (adminPermissionError) throw new Error("Unable to verify organization permissions");
     if (!isAdmin) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: contact } = await (supabaseAdmin as any)

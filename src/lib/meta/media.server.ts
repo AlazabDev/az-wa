@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import {
   LOCAL_PROVIDER,
+  MAX_LOCAL_MEDIA_BYTES,
   newPublicToken,
   publicFileUrl,
   putLocalObject,
@@ -216,6 +217,9 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
       metaRes.status,
     );
   }
+  if (typeof meta.file_size === "number" && meta.file_size > MAX_LOCAL_MEDIA_BYTES) {
+    return fail("Media exceeds the 25 MiB limit", null);
+  }
 
   // The Meta CDN URL still requires the bearer token.
   const binRes = await fetch(meta.url, {
@@ -224,8 +228,22 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   if (!binRes.ok || !binRes.body) {
     return fail(`binary download failed (HTTP ${binRes.status})`, binRes.status);
   }
+  const declaredLength = Number(binRes.headers.get("content-length"));
+  if (
+    binRes.headers.has("content-length") &&
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_LOCAL_MEDIA_BYTES
+  ) {
+    await binRes.body.cancel();
+    return fail("Media exceeds the 25 MiB limit", binRes.status);
+  }
 
-  const mime = meta.mime_type ?? media.mime_type ?? binRes.headers.get("content-type");
+  const rawMime = meta.mime_type ?? media.mime_type ?? binRes.headers.get("content-type");
+  const mime = rawMime?.split(";")[0]?.trim().toLowerCase() ?? null;
+  if (!mime || !Object.prototype.hasOwnProperty.call(EXTENSIONS, mime)) {
+    await binRes.body.cancel();
+    return fail("Unsupported WhatsApp media type", binRes.status);
+  }
   const object = storagePath({
     timestamp: media.received_at ?? media.created_at,
     mediaId: media.id,

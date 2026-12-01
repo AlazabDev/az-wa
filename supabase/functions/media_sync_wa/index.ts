@@ -1,5 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
+import {
+  isSupportedWhatsAppMime,
+  MAX_WHATSAPP_MEDIA_BYTES,
+  readMediaResponse,
+} from "../_shared/media-limits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,22 +22,24 @@ function json(body: unknown, status = 200) {
 const WA_API_VERSION = getMetaApiVersion();
 const WA_ACCESS_TOKEN = requireMetaAccessToken();
 
-async function downloadMediaFromWA(mediaId: string): Promise<{ url: string; mime: string } | null> {
+async function downloadMediaFromWA(
+  mediaId: string,
+): Promise<{ url: string; mime: string; fileSize?: number } | null> {
   // Step 1: Get media URL
   const metaRes = await fetch(`https://graph.facebook.com/${WA_API_VERSION}/${mediaId}`, {
     headers: { Authorization: `Bearer ${WA_ACCESS_TOKEN}` },
   });
   if (!metaRes.ok) return null;
   const meta = await metaRes.json();
-  return { url: meta.url, mime: meta.mime_type };
+  return { url: meta.url, mime: meta.mime_type, fileSize: meta.file_size };
 }
 
-async function fetchMediaBlob(url: string): Promise<ArrayBuffer | null> {
+async function fetchMediaBlob(url: string): Promise<Uint8Array | null> {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${WA_ACCESS_TOKEN}` },
   });
-  if (!res.ok) return null;
-  return res.arrayBuffer();
+  if (!res.ok || !res.body) return null;
+  return await readMediaResponse(res);
 }
 
 function mimeToKind(mime: string): string {
@@ -89,7 +96,13 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { tenant_id, wa_number_id, limit = 20 } = body;
 
-    if (!tenant_id) return json({ error: "tenant_id is required" }, 400);
+    if (typeof tenant_id !== "string" || !tenant_id.trim()) {
+      return json({ error: "tenant_id is required" }, 400);
+    }
+    const requestedLimit = Number(limit);
+    const safeLimit = Number.isInteger(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, 50)
+      : 20;
 
     // Check membership
     const { data: membership } = await serviceClient
@@ -110,7 +123,7 @@ Deno.serve(async (req) => {
       .is("text", null)
       .not("provider_message_id", "is", null)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .limit(safeLimit);
 
     if (wa_number_id) {
       // Filter by conversations linked to this wa_number
@@ -171,6 +184,17 @@ Deno.serve(async (req) => {
           errors.push(`Failed to get media URL for message ${msg.id}`);
           continue;
         }
+        if (
+          typeof mediaMeta.fileSize === "number" &&
+          mediaMeta.fileSize > MAX_WHATSAPP_MEDIA_BYTES
+        ) {
+          errors.push(`Media exceeds the 25 MiB limit for message ${msg.id}`);
+          continue;
+        }
+        if (!isSupportedWhatsAppMime(mediaMeta.mime)) {
+          errors.push(`Unsupported media type for message ${msg.id}`);
+          continue;
+        }
 
         const blob = await fetchMediaBlob(mediaMeta.url);
         if (!blob) {
@@ -203,7 +227,7 @@ Deno.serve(async (req) => {
           mime: mediaMeta.mime,
           storage_bucket: "wa-media",
           storage_key: storageKey,
-          size_bytes: blob.byteLength,
+            size_bytes: blob.byteLength,
         });
 
         if (dbErr) {

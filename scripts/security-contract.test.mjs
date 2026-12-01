@@ -104,7 +104,7 @@ test('Daftra writes require app permissions and customer search strips filter sy
   assert.match(daftra, /hasOrganizationPermission\(user, organizationId, requiresPermission\)/);
 
   const contacts = read('src/lib/contacts.functions.ts');
-  assert.match(contacts, /replace\(\/\[\\u0000-\\u001f%_\*\(\),\\\\\]\/g, " "\)/);
+  assert.ok(contacts.includes('return code >= 32 && !/[%_*(),\\\\]/.test(ch);'));
   assert.match(contacts, /\.slice\(0, 100\)/);
 });
 
@@ -118,4 +118,121 @@ test('customer phone numbers and message text are not written to selected diagno
 
   const webhook = read('supabase/functions/whatsapp_webhook/index.ts');
   assert.doesNotMatch(webhook, /from:\$\{fromPhone\}/);
+});
+
+test('selected external mutations require an organization administrator', () => {
+  const magicplan = read('supabase/functions/magicplan-mcp/index.ts');
+  assert.match(magicplan, /op\.m\.toUpperCase\(\) !== "GET"/);
+  assert.match(magicplan, /hasOrganizationPermission\(user, organizationId, requiredPermission\)/);
+  assert.match(magicplan, /op\.id === "post_workspace_members_invite" \? "users\.manage" : "integrations\.manage"/);
+
+  const daftra = read('supabase/functions/daftra-mcp/index.ts');
+  assert.match(daftra, /moduleName\.startsWith\("hr\/employee-asset\/"\).*"users\.manage"/s);
+  assert.match(daftra, /moduleName\.startsWith\("payment-gateways\/"\)/);
+  assert.match(daftra, /moduleName\.startsWith\("multi-entity-request\/"\)/);
+  assert.match(daftra, /moduleName\.startsWith\("work-orders\/"\) && method === "DELETE"/);
+
+  const uberfix = read('supabase/functions/uberfix-mcp/index.ts');
+  assert.match(uberfix, /name === "uberfix_cancel"[\s\S]*?hasOrganizationPermission\(user, organizationId, "integrations\.manage"\)/);
+});
+
+test('Daftra update bodies reject fields outside each operation schema', () => {
+  const products = read('supabase/functions/daftra-mcp/modules/inventory/products.ts');
+  assert.match(products, /const PRODUCT_FIELDS = new Set\(/);
+  assert.match(products, /Unsupported \$\{label\} field/);
+  assert.match(products, /sanitizeProductUpdate\(args\.body\)/);
+
+  const requisitions = read('supabase/functions/daftra-mcp/modules/inventory/requisitions.ts');
+  assert.match(requisitions, /const REQUISITION_FIELDS = new Set\(/);
+  assert.match(requisitions, /sanitizeRequisitionUpdate\(args\.body\)/);
+
+  const attendance = read('supabase/functions/daftra-mcp/modules/clients/client-attendance-log.ts');
+  assert.match(attendance, /new Set\(\["client_id", "added_by", "time"\]\)/);
+  assert.match(attendance, /sanitizeAttendanceLog\(args\.body\)/);
+});
+
+test('maintenance and number diagnostics are scoped to authorized records', () => {
+  const imageAnalysis = read('supabase/functions/ai_image_analyze/index.ts');
+  assert.match(imageAnalysis, /maintenanceRequest\.conversation_id !== conversationId/);
+  assert.match(imageAnalysis, /maintenanceRequest\.organization_id !== organizationId/);
+  assert.match(imageAnalysis, /\.eq\("conversation_id", conversationId\)/);
+
+  const diagnose = read('supabase/functions/diagnose_number/index.ts');
+  assert.match(diagnose, /getAuthenticatedUser\(req\)/);
+  assert.match(diagnose, /\.eq\("tenant_id", tenant_id\)[\s\S]*?\.eq\("user_id", user\.userId\)/);
+  assert.match(diagnose, /\.eq\("phone_number_id", phone_number_id\)/);
+});
+
+test('invalid media deletion modes cannot reach hard deletion', () => {
+  const source = read('supabase/functions/media_delete/index.ts');
+  assert.match(source, /mode !== "soft" && mode !== "hard"/);
+  assert.match(source, /mode must be soft or hard/);
+});
+
+test('new direct WhatsApp recipients require a matching contact or admin permission', () => {
+  const messaging = read('src/lib/meta/messaging.functions.ts');
+  assert.match(messaging, /Recipient does not match the selected contact/);
+  assert.match(messaging, /p_permission: "users\.manage"/);
+
+  const sender = read('supabase/functions/wa-send/index.ts');
+  assert.match(sender, /if \(!existingContact && member\.role !== "admin"\)/);
+});
+
+test('chatbot regex matching rejects nested repetition and bounds incoming text', () => {
+  const chatbot = read('supabase/functions/chatbot_engine/index.ts');
+  assert.match(chatbot, /const MAX_REGEX_LENGTH = 256/);
+  assert.match(chatbot, /const MAX_REGEX_INPUT_LENGTH = 4096/);
+  assert.match(chatbot, /nextQuantifier !== null && \(group\.hasQuantifier \|\| group\.hasAlternation\)/);
+  assert.match(chatbot, /if \(!isSafeRegexPattern\(pattern\)\) break/);
+});
+
+test('legacy webhook logging does not write customer payloads to server output', () => {
+  const source = read('app.js');
+  assert.doesNotMatch(source, /console\.log\(req\.body\)/);
+});
+
+test('all selected WhatsApp archive paths enforce a 25 MiB body cap', () => {
+  const limits = read('supabase/functions/_shared/media-limits.ts');
+  assert.match(limits, /MAX_WHATSAPP_MEDIA_BYTES = 25 \* 1024 \* 1024/);
+  assert.match(limits, /totalBytes > MAX_WHATSAPP_MEDIA_BYTES/);
+  assert.match(limits, /function isSupportedWhatsAppMime\(mime: unknown\)/);
+  assert.match(limits, /SUPPORTED_WHATSAPP_MIME_TYPES\.has/);
+  assert.doesNotMatch(limits, /"image\/\*"/);
+
+  for (const path of [
+    'supabase/functions/_shared/wa.ts',
+    'supabase/functions/media_sync_wa/index.ts',
+    'supabase/functions/worker_dispatch/index.ts',
+  ]) {
+    assert.match(read(path), /readMediaResponse\(/);
+  }
+
+  const localStorage = read('src/lib/storage/local.server.ts');
+  assert.match(localStorage, /MAX_LOCAL_MEDIA_BYTES = 25 \* 1024 \* 1024/);
+  assert.match(localStorage, /size > MAX_LOCAL_MEDIA_BYTES/);
+  assert.match(localStorage, /fs\.unlink\(fullPath\)/);
+  assert.match(read('src/lib/meta/media.server.ts'), /MAX_LOCAL_MEDIA_BYTES/);
+  assert.match(read('src/lib/meta/media.server.ts'), /hasOwnProperty\.call\(EXTENSIONS, mime\)/);
+});
+
+test('media sync batch size is bounded even when callers supply a larger limit', () => {
+  const source = read('supabase/functions/media_sync_wa/index.ts');
+  assert.match(source, /Math\.min\(requestedLimit, 50\)/);
+  assert.match(source, /\.limit\(safeLimit\)/);
+});
+
+test('administrator checks use the organization permission RPC, not a missing role column', () => {
+  const inbound = read('src/lib/meta/inbound-diagnostic.functions.ts');
+  assert.match(inbound, /p_permission: "users\.manage"/);
+  assert.doesNotMatch(inbound, /select\("organization_id, role"\)/);
+
+  const template = read('src/lib/meta/template-messaging.functions.ts');
+  assert.match(template, /p_permission: "users\.manage"/);
+  assert.doesNotMatch(template, /select\("role"\)/);
+});
+
+test('Meta webhook challenge generation uses a defined unpredictable value', () => {
+  const source = read('src/lib/meta/webhook-admin.functions.ts');
+  assert.match(source, /const challenge = randomUUID\(\)/);
+  assert.match(source, /target\.searchParams\.set\("hub\.challenge", challenge\)/);
 });

@@ -4,6 +4,12 @@
  * Auth: MCP_ACCESS_KEY via x-mcp-key / Bearer / ?key=
  * Upstream auth: UBERFIX_API_KEY sent as x-api-key to the maintenance gateway.
  */
+import {
+  getAuthenticatedUser,
+  getOrganizationIdBySlug,
+  hasOrganizationPermission,
+} from "../_shared/access-control.ts";
+
 const VERSION = "1.0.0";
 const GATEWAY_URL = Deno.env.get("UBERFIX_GATEWAY_URL") || "https://zrrffsjbfkphridqyais.supabase.co/functions/v1/maintenance-gateway";
 
@@ -132,7 +138,7 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-async function invokeTool(name: string, args: Record<string, unknown>) {
+async function invokeTool(name: string, args: Record<string, unknown>, request: Request) {
   const clientName = needString(args, "client_name");
   if (name !== "uberfix_create_request" && !clientName)
     return { content: [{ type: "text", text: "client_name مطلوب" }], isError: true };
@@ -182,13 +188,25 @@ async function invokeTool(name: string, args: Record<string, unknown>) {
     if (!reason) return { content: [{ type: "text", text: "reason مطلوب" }], isError: true };
     if (!requestId && !requestNumber)
       return { content: [{ type: "text", text: "مطلوب request_id أو request_number" }], isError: true };
+    const user = await getAuthenticatedUser(request);
+    const organizationId = await getOrganizationIdBySlug("alazab-group");
+    if (
+      !user ||
+      !organizationId ||
+      !(await hasOrganizationPermission(user, organizationId, "integrations.manage"))
+    ) {
+      return {
+        content: [{ type: "text", text: "إلغاء الطلب يتطلب مستخدم AzWA بصلاحية إدارة التكاملات" }],
+        isError: true,
+      };
+    }
     const res = await callGateway({ action: "cancel", client_name: clientName, reason, ...(requestId ? { request_id: requestId } : { request_number: requestNumber }) });
     return { content: [{ type: "text", text: str({ status: res.status, data: res.data }) }], isError: res.status >= 400 };
   }
   return { content: [{ type: "text", text: `Unknown tool: ${name}` }], isError: true };
 }
 
-async function handle(message: unknown): Promise<unknown | null> {
+async function handle(message: unknown, request: Request): Promise<unknown | null> {
   if (!isObject(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string")
     return rpcError(isObject(message) && message.id !== undefined ? message.id : null, -32600, "Invalid Request");
   if (message.id === undefined) return null;
@@ -218,7 +236,10 @@ async function handle(message: unknown): Promise<unknown | null> {
         return rpcError(id, -32602, "Expected params.arguments to be an object");
       const name = message.params.name;
       if (!TOOLS.some((tool) => tool.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
-      return rpcResult(id, await invokeTool(name, isObject(message.params.arguments) ? message.params.arguments : {}));
+      return rpcResult(
+        id,
+        await invokeTool(name, isObject(message.params.arguments) ? message.params.arguments : {}, request),
+      );
     }
     default:
       return rpcError(id, -32601, `Method not found: ${message.method}`);
@@ -259,8 +280,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   try {
     if (Array.isArray(payload) && payload.length === 0) return response(rpcError(null, -32600, "Empty batch"), 400);
     const output = Array.isArray(payload)
-      ? (await Promise.all(payload.map(handle))).filter((item) => item !== null)
-      : await handle(payload);
+      ? (await Promise.all(payload.map((item) => handle(item, request)))).filter((item) => item !== null)
+      : await handle(payload, request);
     if (output === null || (Array.isArray(output) && output.length === 0))
       return new Response(null, { status: 202, headers: HEADERS });
     return response(output);

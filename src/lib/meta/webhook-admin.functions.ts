@@ -350,6 +350,7 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       (row) => row.webhook_endpoint_id === data.endpointId,
     );
     if (!secret?.verify_token) throw new Error("Verify token is not configured");
+    const challenge = randomUUID();
 
     const target = new URL(String(endpoint.url));
     if (target.protocol !== "https:") {

@@ -40,8 +40,6 @@ app.get("/webhook", function (req, res) {
 
 // Handle incoming messages
 app.post("/webhook", (req, res) => {
-  console.log(req.body);
-
   if (req.body.object === "whatsapp_business_account") {
     req.body.entry.forEach((entry) => {
       entry.changes.forEach((change) => {
