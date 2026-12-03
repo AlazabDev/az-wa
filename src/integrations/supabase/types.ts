@@ -20,7 +20,7 @@ export type Database = {
           alert_type: string
           business_portfolio_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           message: string | null
           organization_id: string
@@ -34,12 +34,13 @@ export type Database = {
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           alert_type: string
           business_portfolio_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           message?: string | null
           organization_id: string
@@ -58,7 +59,7 @@ export type Database = {
           alert_type?: string
           business_portfolio_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           message?: string | null
           organization_id?: string
@@ -130,7 +131,7 @@ export type Database = {
           occurrence_count: number
           occurrences: number | null
           organization_id: string
-          raw_error: Json
+          raw_error: NonNullable<Json>
           resolved_at: string | null
           status: string
           title: string | null
@@ -138,6 +139,7 @@ export type Database = {
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           api_request_id?: string | null
           created_at?: string
@@ -148,9 +150,9 @@ export type Database = {
           last_occurred_at?: string
           message?: string | null
           occurrence_count?: number
-          occurrences?: number | null
+          occurrences?: never
           organization_id: string
-          raw_error?: Json
+          raw_error?: NonNullable<Json>
           resolved_at?: string | null
           status?: string
           title?: string | null
@@ -168,9 +170,9 @@ export type Database = {
           last_occurred_at?: string
           message?: string | null
           occurrence_count?: number
-          occurrences?: number | null
+          occurrences?: never
           organization_id?: string
-          raw_error?: Json
+          raw_error?: NonNullable<Json>
           resolved_at?: string | null
           status?: string
           title?: string | null
@@ -239,20 +241,21 @@ export type Database = {
           method: string
           organization_id: string
           request_id: string | null
-          request_meta: Json
-          response_meta: Json
+          request_meta: NonNullable<Json>
+          response_meta: NonNullable<Json>
           status_code: number | null
           success: boolean | null
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id?: string | null
           correlation_id?: string | null
           created_at?: string
           duration_ms?: number | null
           endpoint: string
-          error_message?: string | null
+          error_message?: never
           http_status?: number | null
           id?: string
           meta_app_id?: string | null
@@ -261,10 +264,10 @@ export type Database = {
           method: string
           organization_id: string
           request_id?: string | null
-          request_meta?: Json
-          response_meta?: Json
-          status_code?: number | null
-          success?: boolean | null
+          request_meta?: NonNullable<Json>
+          response_meta?: NonNullable<Json>
+          status_code?: never
+          success?: never
           waba_id?: string | null
           whatsapp_number_id?: string | null
         }
@@ -274,7 +277,7 @@ export type Database = {
           created_at?: string
           duration_ms?: number | null
           endpoint?: string
-          error_message?: string | null
+          error_message?: never
           http_status?: number | null
           id?: string
           meta_app_id?: string | null
@@ -283,10 +286,10 @@ export type Database = {
           method?: string
           organization_id?: string
           request_id?: string | null
-          request_meta?: Json
-          response_meta?: Json
-          status_code?: number | null
-          success?: boolean | null
+          request_meta?: NonNullable<Json>
+          response_meta?: NonNullable<Json>
+          status_code?: never
+          success?: never
           waba_id?: string | null
           whatsapp_number_id?: string | null
         }
@@ -354,7 +357,7 @@ export type Database = {
           entity_type: string
           id: string
           ip: unknown
-          metadata: Json
+          metadata: NonNullable<Json>
           new_value: Json | null
           old_value: Json | null
           organization_id: string
@@ -364,9 +367,10 @@ export type Database = {
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
-          actor_id?: string | null
+          actor_id?: never
           actor_user_id?: string | null
           business_portfolio_id?: string | null
           correlation_id?: string | null
@@ -375,19 +379,19 @@ export type Database = {
           entity_type: string
           id?: string
           ip?: unknown
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_value?: Json | null
           old_value?: Json | null
           organization_id: string
-          resource_id?: string | null
-          resource_type?: string | null
+          resource_id?: never
+          resource_type?: never
           user_agent?: string | null
           waba_id?: string | null
           whatsapp_number_id?: string | null
         }
         Update: {
           action?: string
-          actor_id?: string | null
+          actor_id?: never
           actor_user_id?: string | null
           business_portfolio_id?: string | null
           correlation_id?: string | null
@@ -396,12 +400,12 @@ export type Database = {
           entity_type?: string
           id?: string
           ip?: unknown
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_value?: Json | null
           old_value?: Json | null
           organization_id?: string
-          resource_id?: string | null
-          resource_type?: string | null
+          resource_id?: never
+          resource_type?: never
           user_agent?: string | null
           waba_id?: string | null
           whatsapp_number_id?: string | null
@@ -460,8 +464,8 @@ export type Database = {
       }
       automation_rules: {
         Row: {
-          actions: Json
-          conditions: Json
+          actions: NonNullable<Json>
+          conditions: NonNullable<Json>
           created_at: string
           created_by: string | null
           id: string
@@ -475,9 +479,10 @@ export type Database = {
           trigger_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          actions?: Json
-          conditions?: Json
+          actions?: NonNullable<Json>
+          conditions?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -492,8 +497,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          actions?: Json
-          conditions?: Json
+          actions?: NonNullable<Json>
+          conditions?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -572,9 +577,10 @@ export type Database = {
           organization_id: string
           started_at: string | null
           status: string
-          trigger_payload: Json
+          trigger_payload: NonNullable<Json>
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           automation_rule_id: string
           completed_at?: string | null
@@ -587,7 +593,7 @@ export type Database = {
           organization_id: string
           started_at?: string | null
           status?: string
-          trigger_payload?: Json
+          trigger_payload?: NonNullable<Json>
           whatsapp_number_id?: string | null
         }
         Update: {
@@ -602,7 +608,7 @@ export type Database = {
           organization_id?: string
           started_at?: string | null
           status?: string
-          trigger_payload?: Json
+          trigger_payload?: NonNullable<Json>
           whatsapp_number_id?: string | null
         }
         Relationships: [
@@ -664,20 +670,21 @@ export type Database = {
           is_primary: boolean
           last_synced_at: string | null
           meta_business_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string | null
           organization_id: string
           status: string
           updated_at: string
           verification_status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           is_primary?: boolean
           last_synced_at?: string | null
           meta_business_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id: string
           status?: string
@@ -690,7 +697,7 @@ export type Database = {
           is_primary?: boolean
           last_synced_at?: string | null
           meta_business_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id?: string
           status?: string
@@ -729,11 +736,12 @@ export type Database = {
           organization_id: string
           read_at: string | null
           recipient_address: string
-          request_payload: Json
+          request_payload: NonNullable<Json>
           sent_at: string | null
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           contact_id?: string | null
@@ -748,7 +756,7 @@ export type Database = {
           organization_id: string
           read_at?: string | null
           recipient_address: string
-          request_payload?: Json
+          request_payload?: NonNullable<Json>
           sent_at?: string | null
           status?: string
           updated_at?: string
@@ -767,7 +775,7 @@ export type Database = {
           organization_id?: string
           read_at?: string | null
           recipient_address?: string
-          request_payload?: Json
+          request_payload?: NonNullable<Json>
           sent_at?: string | null
           status?: string
           updated_at?: string
@@ -812,7 +820,7 @@ export type Database = {
       }
       campaigns: {
         Row: {
-          audience: Json
+          audience: NonNullable<Json>
           completed_at: string | null
           created_at: string
           created_by: string | null
@@ -823,13 +831,14 @@ export type Database = {
           scheduled_at: string | null
           sender_whatsapp_number_id: string
           started_at: string | null
-          stats: Json
+          stats: NonNullable<Json>
           status: string
           template_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          audience?: Json
+          audience?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -840,13 +849,13 @@ export type Database = {
           scheduled_at?: string | null
           sender_whatsapp_number_id: string
           started_at?: string | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           template_id?: string | null
           updated_at?: string
         }
         Update: {
-          audience?: Json
+          audience?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -857,7 +866,7 @@ export type Database = {
           scheduled_at?: string | null
           sender_whatsapp_number_id?: string
           started_at?: string | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           template_id?: string | null
           updated_at?: string
@@ -915,13 +924,14 @@ export type Database = {
           created_at: string
           id: string
           is_primary: boolean
-          metadata: Json
+          metadata: NonNullable<Json>
           normalized_address: string | null
           organization_id: string
           profile_name: string | null
           updated_at: string
           wa_id: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           channel_type?: string
@@ -929,7 +939,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_primary?: boolean
-          metadata?: Json
+          metadata?: NonNullable<Json>
           normalized_address?: string | null
           organization_id: string
           profile_name?: string | null
@@ -943,7 +953,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_primary?: boolean
-          metadata?: Json
+          metadata?: NonNullable<Json>
           normalized_address?: string | null
           organization_id?: string
           profile_name?: string | null
@@ -980,7 +990,7 @@ export type Database = {
           assigned_user_id: string | null
           company: string | null
           created_at: string
-          custom_fields: Json
+          custom_fields: NonNullable<Json>
           display_name: string | null
           email: string | null
           first_interaction_at: string | null
@@ -994,12 +1004,13 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_team_id?: string | null
           assigned_user_id?: string | null
           company?: string | null
           created_at?: string
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           display_name?: string | null
           email?: string | null
           first_interaction_at?: string | null
@@ -1018,7 +1029,7 @@ export type Database = {
           assigned_user_id?: string | null
           company?: string | null
           created_at?: string
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           display_name?: string | null
           email?: string | null
           first_interaction_at?: string | null
@@ -1077,7 +1088,7 @@ export type Database = {
           last_message_at: string | null
           last_outgoing_at: string | null
           meta_conversation_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           opened_at: string
           organization_id: string
           priority: string
@@ -1087,6 +1098,7 @@ export type Database = {
           updated_at: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_team_id?: string | null
           assigned_user_id?: string | null
@@ -1100,7 +1112,7 @@ export type Database = {
           last_message_at?: string | null
           last_outgoing_at?: string | null
           meta_conversation_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           opened_at?: string
           organization_id: string
           priority?: string
@@ -1123,7 +1135,7 @@ export type Database = {
           last_message_at?: string | null
           last_outgoing_at?: string | null
           meta_conversation_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           opened_at?: string
           organization_id?: string
           priority?: string
@@ -1203,22 +1215,23 @@ export type Database = {
           last_error: string | null
           organization_id: string
           original_job_id: string | null
-          payload: Json
+          payload: NonNullable<Json>
           queue_name: string
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
-          error?: string | null
+          error?: never
           failed_at?: string
           id?: string
           job_type: string
           last_error?: string | null
           organization_id: string
           original_job_id?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           queue_name: string
           status?: string
           updated_at?: string
@@ -1226,14 +1239,14 @@ export type Database = {
         Update: {
           attempts?: number
           created_at?: string
-          error?: string | null
+          error?: never
           failed_at?: string
           id?: string
           job_type?: string
           last_error?: string | null
           organization_id?: string
           original_job_id?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           queue_name?: string
           status?: string
           updated_at?: string
@@ -1271,7 +1284,7 @@ export type Database = {
           component: string
           created_at: string
           detail: string | null
-          details: Json
+          details: NonNullable<Json>
           id: string
           latency_ms: number | null
           message: string | null
@@ -1282,20 +1295,21 @@ export type Database = {
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id?: string | null
-          check_name?: string | null
-          check_type?: string | null
+          check_name?: never
+          check_type?: never
           checked_at?: string
           component: string
           created_at?: string
-          detail?: string | null
-          details?: Json
+          detail?: never
+          details?: NonNullable<Json>
           id?: string
           latency_ms?: number | null
           message?: string | null
           organization_id: string
-          scope?: string | null
+          scope?: never
           score?: number | null
           status: string
           waba_id?: string | null
@@ -1303,18 +1317,18 @@ export type Database = {
         }
         Update: {
           business_portfolio_id?: string | null
-          check_name?: string | null
-          check_type?: string | null
+          check_name?: never
+          check_type?: never
           checked_at?: string
           component?: string
           created_at?: string
-          detail?: string | null
-          details?: Json
+          detail?: never
+          details?: NonNullable<Json>
           id?: string
           latency_ms?: number | null
           message?: string | null
           organization_id?: string
-          scope?: string | null
+          scope?: never
           score?: number | null
           status?: string
           waba_id?: string | null
@@ -1382,7 +1396,7 @@ export type Database = {
           locked_by: string | null
           max_attempts: number
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           priority: number
           queue_name: string
           run_after: string | null
@@ -1390,9 +1404,10 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt?: number
-          attempts?: number | null
+          attempts?: never
           available_at?: string
           completed_at?: string | null
           created_at?: string
@@ -1401,22 +1416,22 @@ export type Database = {
           failed_at?: string | null
           id?: string
           job_type: string
-          last_error?: string | null
+          last_error?: never
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
           organization_id: string
-          payload?: Json
+          payload?: NonNullable<Json>
           priority?: number
           queue_name: string
-          run_after?: string | null
+          run_after?: never
           started_at?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
           attempt?: number
-          attempts?: number | null
+          attempts?: never
           available_at?: string
           completed_at?: string | null
           created_at?: string
@@ -1425,15 +1440,15 @@ export type Database = {
           failed_at?: string | null
           id?: string
           job_type?: string
-          last_error?: string | null
+          last_error?: never
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           priority?: number
           queue_name?: string
-          run_after?: string | null
+          run_after?: never
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -1468,7 +1483,7 @@ export type Database = {
           media_type: string
           message_id: string
           meta_media_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           mime_type: string | null
           organization_id: string
           received_at: string | null
@@ -1480,6 +1495,7 @@ export type Database = {
           updated_at: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           contact_id?: string | null
           created_at?: string
@@ -1492,7 +1508,7 @@ export type Database = {
           media_type: string
           message_id: string
           meta_media_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           organization_id: string
           received_at?: string | null
@@ -1516,7 +1532,7 @@ export type Database = {
           media_type?: string
           message_id?: string
           meta_media_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           organization_id?: string
           received_at?: string | null
@@ -1585,6 +1601,7 @@ export type Database = {
           started_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           attempt_no: number
           completed_at?: string | null
@@ -1648,13 +1665,14 @@ export type Database = {
           next_attempt_at: string
           organization_id: string
           recipient_address: string
-          request_payload: Json
+          request_payload: NonNullable<Json>
           requested_by: string | null
           status: string
           submitted_at: string | null
           updated_at: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
           campaign_id?: string | null
@@ -1671,7 +1689,7 @@ export type Database = {
           next_attempt_at?: string
           organization_id: string
           recipient_address: string
-          request_payload: Json
+          request_payload: NonNullable<Json>
           requested_by?: string | null
           status?: string
           submitted_at?: string | null
@@ -1694,7 +1712,7 @@ export type Database = {
           next_attempt_at?: string
           organization_id?: string
           recipient_address?: string
-          request_payload?: Json
+          request_payload?: NonNullable<Json>
           requested_by?: string | null
           status?: string
           submitted_at?: string | null
@@ -1778,9 +1796,10 @@ export type Database = {
           id: string
           organization_id: string
           outbox_id: string
-          response_meta: Json
+          response_meta: NonNullable<Json>
           status: string
         }
+        ComputedFields: never
         Insert: {
           api_request_id?: string | null
           attempt_no: number
@@ -1791,7 +1810,7 @@ export type Database = {
           id?: string
           organization_id: string
           outbox_id: string
-          response_meta?: Json
+          response_meta?: NonNullable<Json>
           status: string
         }
         Update: {
@@ -1804,7 +1823,7 @@ export type Database = {
           id?: string
           organization_id?: string
           outbox_id?: string
-          response_meta?: Json
+          response_meta?: NonNullable<Json>
           status?: string
         }
         Relationships: [
@@ -1848,10 +1867,11 @@ export type Database = {
           meta_timestamp: string | null
           organization_id: string
           payload: Json | null
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           status: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_code?: string | null
@@ -1860,8 +1880,8 @@ export type Database = {
           message_id: string
           meta_timestamp?: string | null
           organization_id: string
-          payload?: Json | null
-          raw_payload?: Json
+          payload?: never
+          raw_payload?: NonNullable<Json>
           status: string
           whatsapp_number_id: string
         }
@@ -1873,8 +1893,8 @@ export type Database = {
           message_id?: string
           meta_timestamp?: string | null
           organization_id?: string
-          payload?: Json | null
-          raw_payload?: Json
+          payload?: never
+          raw_payload?: NonNullable<Json>
           status?: string
           whatsapp_number_id?: string
         }
@@ -1920,7 +1940,7 @@ export type Database = {
         Row: {
           account_id: string | null
           category: string
-          components: Json
+          components: NonNullable<Json>
           created_at: string
           id: string
           language: string
@@ -1932,10 +1952,11 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           category?: string
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           id?: string
           language?: string
@@ -1950,7 +1971,7 @@ export type Database = {
         Update: {
           account_id?: string | null
           category?: string
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           id?: string
           language?: string
@@ -1992,7 +2013,7 @@ export type Database = {
           caption: string | null
           contact_channel_id: string | null
           contact_id: string | null
-          context_payload: Json
+          context_payload: NonNullable<Json>
           conversation_id: string
           created_at: string
           delivered_at: string | null
@@ -2001,13 +2022,13 @@ export type Database = {
           error_message: string | null
           failed_at: string | null
           id: string
-          interactive_payload: Json
+          interactive_payload: NonNullable<Json>
           message_type: string
           meta_message_id: string | null
           meta_reply_to_message_id: string | null
           meta_timestamp: string | null
           organization_id: string
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           read_at: string | null
           received_at: string | null
           reply_to_message_id: string | null
@@ -2016,12 +2037,13 @@ export type Database = {
           updated_at: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           caption?: string | null
           contact_channel_id?: string | null
           contact_id?: string | null
-          context_payload?: Json
+          context_payload?: NonNullable<Json>
           conversation_id: string
           created_at?: string
           delivered_at?: string | null
@@ -2030,13 +2052,13 @@ export type Database = {
           error_message?: string | null
           failed_at?: string | null
           id?: string
-          interactive_payload?: Json
+          interactive_payload?: NonNullable<Json>
           message_type: string
           meta_message_id?: string | null
           meta_reply_to_message_id?: string | null
           meta_timestamp?: string | null
           organization_id: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           read_at?: string | null
           received_at?: string | null
           reply_to_message_id?: string | null
@@ -2050,7 +2072,7 @@ export type Database = {
           caption?: string | null
           contact_channel_id?: string | null
           contact_id?: string | null
-          context_payload?: Json
+          context_payload?: NonNullable<Json>
           conversation_id?: string
           created_at?: string
           delivered_at?: string | null
@@ -2059,13 +2081,13 @@ export type Database = {
           error_message?: string | null
           failed_at?: string | null
           id?: string
-          interactive_payload?: Json
+          interactive_payload?: NonNullable<Json>
           message_type?: string
           meta_message_id?: string | null
           meta_reply_to_message_id?: string | null
           meta_timestamp?: string | null
           organization_id?: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           read_at?: string | null
           received_at?: string | null
           reply_to_message_id?: string | null
@@ -2142,6 +2164,7 @@ export type Database = {
           updated_at: string
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           meta_app_id: string
@@ -2184,7 +2207,7 @@ export type Database = {
           display_name: string
           id: string
           meta_app_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           namespace: string | null
           organization_id: string
           platform: string
@@ -2193,6 +2216,7 @@ export type Database = {
           terms_url: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           app_domains?: string[]
           business_portfolio_id?: string | null
@@ -2201,7 +2225,7 @@ export type Database = {
           display_name: string
           id?: string
           meta_app_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           namespace?: string | null
           organization_id: string
           platform?: string
@@ -2218,7 +2242,7 @@ export type Database = {
           display_name?: string
           id?: string
           meta_app_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           namespace?: string | null
           organization_id?: string
           platform?: string
@@ -2262,7 +2286,7 @@ export type Database = {
           last_verified_at: string | null
           meta_app_id: string | null
           meta_system_user_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           organization_id: string
           scopes: string[]
@@ -2273,6 +2297,7 @@ export type Database = {
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id?: string | null
           created_at?: string
@@ -2283,7 +2308,7 @@ export type Database = {
           last_verified_at?: string | null
           meta_app_id?: string | null
           meta_system_user_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           organization_id: string
           scopes?: string[]
@@ -2304,7 +2329,7 @@ export type Database = {
           last_verified_at?: string | null
           meta_app_id?: string | null
           meta_system_user_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           organization_id?: string
           scopes?: string[]
@@ -2384,12 +2409,13 @@ export type Database = {
           organization_id: string
           requested_by: string | null
           started_at: string | null
-          stats: Json
+          stats: NonNullable<Json>
           status: string
           sync_type: string
           waba_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id?: string | null
           completed_at?: string | null
@@ -2399,7 +2425,7 @@ export type Database = {
           organization_id: string
           requested_by?: string | null
           started_at?: string | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           sync_type: string
           waba_id?: string | null
@@ -2414,7 +2440,7 @@ export type Database = {
           organization_id?: string
           requested_by?: string | null
           started_at?: string | null
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           sync_type?: string
           waba_id?: string | null
@@ -2479,20 +2505,21 @@ export type Database = {
           id: string
           last_synced_at: string | null
           meta_system_user_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string | null
           organization_id: string
           status: string
           system_role: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id: string
           created_at?: string
           id?: string
           last_synced_at?: string | null
           meta_system_user_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id: string
           status?: string
@@ -2505,7 +2532,7 @@ export type Database = {
           id?: string
           last_synced_at?: string | null
           meta_system_user_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id?: string
           status?: string
@@ -2552,6 +2579,7 @@ export type Database = {
           verification_valid: boolean
           webhook_endpoint_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type?: string | null
@@ -2608,6 +2636,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           joined_at?: string | null
@@ -2645,16 +2674,17 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           slug: string
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           slug: string
           status?: string
@@ -2663,7 +2693,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           slug?: string
           status?: string
@@ -2678,6 +2708,7 @@ export type Database = {
           description: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -2703,6 +2734,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -2730,6 +2762,7 @@ export type Database = {
           permission_id: string
           role_id: string
         }
+        ComputedFields: never
         Insert: {
           permission_id: string
           role_id: string
@@ -2764,6 +2797,7 @@ export type Database = {
           is_system: boolean
           name: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -2790,8 +2824,9 @@ export type Database = {
           organization_id: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2799,7 +2834,7 @@ export type Database = {
           organization_id: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           created_at?: string
@@ -2808,7 +2843,7 @@ export type Database = {
           organization_id?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -2842,6 +2877,7 @@ export type Database = {
           team_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           is_lead?: boolean
@@ -2883,6 +2919,7 @@ export type Database = {
           team_id: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           can_manage?: boolean
           can_read?: boolean
@@ -2935,6 +2972,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2973,13 +3011,13 @@ export type Database = {
       templates: {
         Row: {
           category: string | null
-          components: Json
+          components: NonNullable<Json>
           created_at: string
           id: string
           language: string
           last_synced_at: string | null
           meta_template_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           organization_id: string
           parameter_format: string | null
@@ -2989,15 +3027,16 @@ export type Database = {
           updated_at: string
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           id?: string
           language: string
           last_synced_at?: string | null
           meta_template_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           organization_id: string
           parameter_format?: string | null
@@ -3009,13 +3048,13 @@ export type Database = {
         }
         Update: {
           category?: string | null
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           id?: string
           language?: string
           last_synced_at?: string | null
           meta_template_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           organization_id?: string
           parameter_format?: string | null
@@ -3059,13 +3098,14 @@ export type Database = {
           meta_waba_id: string | null
           occurrences: number
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           received_at: string
           resolved: boolean
           resolved_at: string | null
           resolved_whatsapp_number_id: string | null
           webhook_event_id: string | null
         }
+        ComputedFields: never
         Insert: {
           display_phone_number?: string | null
           first_seen_at?: string
@@ -3075,7 +3115,7 @@ export type Database = {
           meta_waba_id?: string | null
           occurrences?: number
           organization_id: string
-          payload?: Json
+          payload?: NonNullable<Json>
           received_at?: string
           resolved?: boolean
           resolved_at?: string | null
@@ -3091,7 +3131,7 @@ export type Database = {
           meta_waba_id?: string | null
           occurrences?: number
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           received_at?: string
           resolved?: boolean
           resolved_at?: string | null
@@ -3146,6 +3186,7 @@ export type Database = {
           organization_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           business_portfolio_id: string
           can_manage?: boolean
@@ -3191,6 +3232,7 @@ export type Database = {
           user_id: string
           whatsapp_number_id: string
         }
+        ComputedFields: never
         Insert: {
           can_manage?: boolean
           can_read?: boolean
@@ -3240,6 +3282,7 @@ export type Database = {
           role_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           organization_id: string
@@ -3279,6 +3322,7 @@ export type Database = {
           user_id: string
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           can_manage?: boolean
           can_read?: boolean
@@ -3323,12 +3367,13 @@ export type Database = {
           meta_user_id: string
           name: string | null
           organization_id: string
-          raw: Json
+          raw: NonNullable<Json>
           status: string
           tasks: string[]
           updated_at: string
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -3337,7 +3382,7 @@ export type Database = {
           meta_user_id: string
           name?: string | null
           organization_id: string
-          raw?: Json
+          raw?: NonNullable<Json>
           status?: string
           tasks?: string[]
           updated_at?: string
@@ -3351,7 +3396,7 @@ export type Database = {
           meta_user_id?: string
           name?: string | null
           organization_id?: string
-          raw?: Json
+          raw?: NonNullable<Json>
           status?: string
           tasks?: string[]
           updated_at?: string
@@ -3402,11 +3447,12 @@ export type Database = {
           meta_app_id: string
           organization_id: string
           override_callback_uri: string | null
-          raw: Json
+          raw: NonNullable<Json>
           status: string
           updated_at: string
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           app_category?: string | null
           app_link?: string | null
@@ -3420,7 +3466,7 @@ export type Database = {
           meta_app_id: string
           organization_id: string
           override_callback_uri?: string | null
-          raw?: Json
+          raw?: NonNullable<Json>
           status?: string
           updated_at?: string
           waba_id: string
@@ -3438,7 +3484,7 @@ export type Database = {
           meta_app_id?: string
           organization_id?: string
           override_callback_uri?: string | null
-          raw?: Json
+          raw?: NonNullable<Json>
           status?: string
           updated_at?: string
           waba_id?: string
@@ -3485,13 +3531,14 @@ export type Database = {
           last_synced_at: string | null
           message_template_namespace: string | null
           meta_waba_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string | null
           organization_id: string
           status: string
           timezone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_review_status?: string | null
           business_portfolio_id: string
@@ -3502,7 +3549,7 @@ export type Database = {
           last_synced_at?: string | null
           message_template_namespace?: string | null
           meta_waba_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id: string
           status?: string
@@ -3519,7 +3566,7 @@ export type Database = {
           last_synced_at?: string | null
           message_template_namespace?: string | null
           meta_waba_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string | null
           organization_id?: string
           status?: string
@@ -3560,7 +3607,7 @@ export type Database = {
           last_failure_at: string | null
           last_success_at: string | null
           meta_app_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           organization_id: string
           status: string
           updated_at: string
@@ -3568,6 +3615,7 @@ export type Database = {
           verification_status: string | null
           verify_token_credential_id: string | null
         }
+        ComputedFields: never
         Insert: {
           app_secret_credential_id?: string | null
           created_at?: string
@@ -3577,7 +3625,7 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           meta_app_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           organization_id: string
           status?: string
           updated_at?: string
@@ -3594,7 +3642,7 @@ export type Database = {
           last_failure_at?: string | null
           last_success_at?: string | null
           meta_app_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           organization_id?: string
           status?: string
           updated_at?: string
@@ -3651,6 +3699,7 @@ export type Database = {
           status: string
           webhook_event_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt_no: number
           completed_at?: string | null
@@ -3712,7 +3761,7 @@ export type Database = {
           meta_phone_number_id: string | null
           meta_waba_id: string | null
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           received_at: string
           signature_valid: boolean
@@ -3721,23 +3770,24 @@ export type Database = {
           webhook_endpoint_id: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           business_portfolio_id?: string | null
           created_at?: string
           deduplication_key: string
           error?: string | null
-          error_message?: string | null
+          error_message?: never
           event_type: string
-          field?: string | null
+          field?: never
           id?: string
-          last_error?: string | null
+          last_error?: never
           meta_app_id?: string | null
           meta_message_id?: string | null
           meta_phone_number_id?: string | null
           meta_waba_id?: string | null
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           received_at?: string
           signature_valid?: boolean
@@ -3752,17 +3802,17 @@ export type Database = {
           created_at?: string
           deduplication_key?: string
           error?: string | null
-          error_message?: string | null
+          error_message?: never
           event_type?: string
-          field?: string | null
+          field?: never
           id?: string
-          last_error?: string | null
+          last_error?: never
           meta_app_id?: string | null
           meta_message_id?: string | null
           meta_phone_number_id?: string | null
           meta_waba_id?: string | null
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           received_at?: string
           signature_valid?: boolean
@@ -3840,15 +3890,16 @@ export type Database = {
           json_version: string | null
           last_synced_at: string | null
           meta_flow_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           organization_id: string
           preview_url: string | null
           status: string
           updated_at: string
-          validation_errors: Json
+          validation_errors: NonNullable<Json>
           waba_id: string
         }
+        ComputedFields: never
         Insert: {
           categories?: string[]
           created_at?: string
@@ -3858,13 +3909,13 @@ export type Database = {
           json_version?: string | null
           last_synced_at?: string | null
           meta_flow_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           organization_id: string
           preview_url?: string | null
           status?: string
           updated_at?: string
-          validation_errors?: Json
+          validation_errors?: NonNullable<Json>
           waba_id: string
         }
         Update: {
@@ -3876,13 +3927,13 @@ export type Database = {
           json_version?: string | null
           last_synced_at?: string | null
           meta_flow_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           organization_id?: string
           preview_url?: string | null
           status?: string
           updated_at?: string
-          validation_errors?: Json
+          validation_errors?: NonNullable<Json>
           waba_id?: string
         }
         Relationships: [
@@ -3929,7 +3980,7 @@ export type Database = {
           last_synced_at: string | null
           messaging_limit: string | null
           meta_phone_number_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           normalized_phone_number: string | null
           organization_id: string
           platform_type: string | null
@@ -3944,6 +3995,7 @@ export type Database = {
           waba_id: string
           webhook_status: string | null
         }
+        ComputedFields: never
         Insert: {
           account_mode?: string | null
           code_verification_status?: string | null
@@ -3963,7 +4015,7 @@ export type Database = {
           last_synced_at?: string | null
           messaging_limit?: string | null
           meta_phone_number_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           normalized_phone_number?: string | null
           organization_id: string
           platform_type?: string | null
@@ -3997,7 +4049,7 @@ export type Database = {
           last_synced_at?: string | null
           messaging_limit?: string | null
           meta_phone_number_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           normalized_phone_number?: string | null
           organization_id?: string
           platform_type?: string | null
@@ -4048,6 +4100,7 @@ export type Database = {
           total_24h: number | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "whatsapp_numbers_organization_id_fkey"
@@ -4089,6 +4142,7 @@ export type Database = {
           webhook_status: string | null
           whatsapp_number_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -4136,7 +4190,7 @@ export type Database = {
           locked_by: string | null
           max_attempts: number
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           priority: number
           queue_name: string
           run_after: string | null
@@ -4236,7 +4290,7 @@ export type Database = {
         Returns: Json
       }
       backend_list_webhook_secrets: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           app_secret: string
           meta_app_id: string
