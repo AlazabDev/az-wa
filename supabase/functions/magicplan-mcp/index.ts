@@ -158,18 +158,16 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
       return toolResult("operation_id must be a nonempty string", true);
     const op = BY_ID.get(args.operation_id);
     if (!op) return toolResult("Unknown operation_id", true);
-    if (op.m.toUpperCase() !== "GET") {
-      const user = await getAuthenticatedUser(request);
-      const organizationId = await getOrganizationIdBySlug("alazab-group");
-      const requiredPermission =
-        op.id === "post_workspace_members_invite" ? "users.manage" : "integrations.manage";
-      if (
-        !user ||
-        !organizationId ||
-        !(await hasOrganizationPermission(user, organizationId, requiredPermission))
-      ) {
-        return toolResult("A signed-in AzWA administrator is required for this operation", true);
-      }
+    const user = await getAuthenticatedUser(request);
+    const organizationId = await getOrganizationIdBySlug("alazab-group");
+    const requiredPermission =
+      op.id === "post_workspace_members_invite" ? "users.manage" : "integrations.manage";
+    if (
+      !user ||
+      !organizationId ||
+      !(await hasOrganizationPermission(user, organizationId, requiredPermission))
+    ) {
+      return toolResult("A signed-in AzWA administrator is required for this operation", true);
     }
     return await callMagicplan(op, args);
   }

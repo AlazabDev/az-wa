@@ -5,6 +5,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { minioGet, minioPut, minioConfigured, MINIO_BUCKET } from "../_shared/minio.ts";
 import { analyzeImage, visionConfigured } from "../_shared/vision.ts";
 import { extractFinanceData } from "../_shared/foundry.ts";
+import { isTrustedServiceRequest } from "../_shared/access-control.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -168,6 +169,9 @@ Deno.serve(async (req) => {
   const limit = Math.min(Math.max(Number(body.limit ?? 3), 1), 5);
   if (!tenantId) return json({ error: "tenant_id is required" }, 400);
   if (!(await authorize(req, tenantId))) return json({ error: "Forbidden" }, 403);
+  if (resume && !isTrustedServiceRequest(req)) {
+    return json({ error: "Only trusted internal services can resume the shared worker" }, 403);
+  }
 
   if (batchId) {
     const { data: batch } = await admin

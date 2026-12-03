@@ -85,6 +85,107 @@ function buildUrl(op: Operation, args: Dict): URL {
   return url;
 }
 
+const WRITE_BODY_ALLOWLIST_OPERATION_IDS = new Set([
+  "post_products_format",
+  "post_taxes_format",
+  "put_taxes_id_format",
+  "post_bookings_add",
+  "post_v2_api_bookings",
+  "post_client_payments_format",
+  "put_client_payments_id_format",
+  "post_categories_update_category_items_type_format",
+  "put_time_tracking_id_format",
+  "put_treasuries_id_format",
+  "put_stock_transactions_id_format",
+  "post_stores_format",
+  "put_stores_id_format",
+  "put_unit_template_id",
+  "post_unit_template",
+  "post_branch",
+  "post_credit_type",
+  "post_client_appointments_format",
+  "put_client_appointments_id_format",
+  "post_work_order_appointments_format",
+  "put_work_order_appointments_id_format",
+  "post_work_order_appointments_id_format",
+  "post_requisitions",
+]);
+
+function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unknown {
+  if (value === null && schema.nullable === true) return null;
+
+  const type = schema.type;
+  if (type === "object" || isObject(schema.properties)) {
+    if (!isObject(value)) throw new Error(`${path} must be an object`);
+    const properties = isObject(schema.properties) ? schema.properties : {};
+    const required = Array.isArray(schema.required) ? schema.required : [];
+    for (const field of required) {
+      if (typeof field === "string" && !Object.hasOwn(value, field)) {
+        throw new Error(`${path}.${field} is required`);
+      }
+    }
+
+    const result = Object.create(null) as Dict;
+    for (const [field, fieldValue] of Object.entries(value)) {
+      const fieldSchema = properties[field];
+      if (!Object.hasOwn(properties, field) || !isObject(fieldSchema)) {
+        throw new Error(`Unsupported field: ${path}.${field}`);
+      }
+      result[field] = sanitizeAgainstSchema(fieldValue, fieldSchema, `${path}.${field}`);
+    }
+    return result;
+  }
+
+  if (type === "array") {
+    if (!Array.isArray(value) || !isObject(schema.items)) {
+      throw new Error(`${path} must be an array with a defined item schema`);
+    }
+    return value.map((item, index) => sanitizeAgainstSchema(item, schema.items as Dict, `${path}[${index}]`));
+  }
+
+  const validType =
+    type === "string"
+      ? typeof value === "string"
+      : type === "number"
+        ? typeof value === "number" && Number.isFinite(value)
+        : type === "integer"
+          ? typeof value === "number" && Number.isInteger(value)
+          : type === "boolean"
+            ? typeof value === "boolean"
+            : type === "null"
+              ? value === null
+              : false;
+  if (!validType) throw new Error(`${path} has an invalid value`);
+
+  if (Array.isArray(schema.enum) && !schema.enum.some((allowed) => Object.is(allowed, value))) {
+    throw new Error(`${path} has an unsupported value`);
+  }
+  if (typeof value === "string" && typeof schema.maxLength === "number" && value.length > schema.maxLength) {
+    throw new Error(`${path} is too long`);
+  }
+  return value;
+}
+
+export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Dict {
+  if (!WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(operation.id)) {
+    throw new Error("Operation does not use the selected write-body allowlist");
+  }
+  if (!isObject(body)) throw new Error("Daftra write body must be an object");
+
+  const bodyDefinition = isObject(operation.body) ? operation.body : null;
+  const jsonDefinition = bodyDefinition && isObject(bodyDefinition["application/json"])
+    ? bodyDefinition["application/json"]
+    : null;
+  const schema = jsonDefinition && isObject(jsonDefinition.schema) ? jsonDefinition.schema : null;
+  if (!schema) throw new Error("No trusted Daftra body schema is registered for this operation");
+
+  const sanitized = sanitizeAgainstSchema(body, schema, operation.id);
+  if (!isObject(sanitized) || Object.keys(sanitized).length === 0) {
+    throw new Error("Daftra write body is empty");
+  }
+  return sanitized;
+}
+
 export async function callDaftra(op: Operation, args: Dict): Promise<ToolResult> {
   const url = buildUrl(op, args);
   const mode = (Deno.env.get("DAFTRA_AUTH_MODE") || "apikey").toLowerCase();
@@ -97,24 +198,27 @@ export async function callDaftra(op: Operation, args: Dict): Promise<ToolResult>
 
   const timeout = Math.min(120000, Math.max(1000, Number(Deno.env.get("DAFTRA_TIMEOUT") || 60) * 1000));
   const method = op.m.toUpperCase();
+  const safeArgs = WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(op.id)
+    ? { ...args, body: sanitizeDaftraWriteBody(op, args.body) }
+    : args;
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return toolResult("Unsupported HTTP method", true);
 
   const isWrite = method !== "GET" || /update_|convert_to_|activate|\/lock|\/unlock|\/delete\//i.test(op.p);
   if (isWrite && Deno.env.get("ENABLE_WRITE_TOOLS") !== "true")
     return toolResult("Write tools disabled by ENABLE_WRITE_TOOLS", true);
   if (isWrite && Deno.env.get("DRY_RUN") === "true")
-    return toolResult({ dry_run: true, method, url: url.toString(), body: args.body }, false);
+    return toolResult({ dry_run: true, method, url: url.toString(), body: safeArgs.body }, false);
 
   try {
     let payload: string | undefined;
-    if (method !== "GET" && args.body !== undefined) {
+    if (method !== "GET" && safeArgs.body !== undefined) {
       if (op.p === "/v2/oauth/token") {
         const form = new URLSearchParams();
-        for (const [k, v] of Object.entries(args.body as Dict)) form.set(k, String(v));
+        for (const [k, v] of Object.entries(safeArgs.body as Dict)) form.set(k, String(v));
         payload = form.toString();
         headers["Content-Type"] = "application/x-www-form-urlencoded";
       } else {
-        payload = JSON.stringify(args.body);
+        payload = JSON.stringify(safeArgs.body);
         headers["Content-Type"] = "application/json";
       }
     }

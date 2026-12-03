@@ -64,8 +64,8 @@ Deno.serve(async (req) => {
       return json({ error: "Media not yet processed" }, 404);
     }
 
-    // Create signed URL (5 minutes for view, 15 for download)
-    const expiresIn = action === "download" ? 900 : 300;
+    // Keep bearer-link exposure brief after a user's organization access changes.
+    const expiresIn = action === "download" ? 120 : 60;
     const { data: signedUrl, error: urlErr } = await serviceClient.storage
       .from(media.storage_bucket)
       .createSignedUrl(media.storage_key, expiresIn, {
@@ -84,6 +84,6 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error("media_signed_url error:", err);
-    return json({ error: err.message }, 500);
+    return json({ error: err instanceof Error ? err.message : "Internal server error" }, 500);
   }
 });

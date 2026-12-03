@@ -1,6 +1,10 @@
 # Targeted Security Fixes
 
-- [ ] Resolve all 26 selected findings; 23 are fixed and marked, with three URL-target findings awaiting destination requirements.
+- [ ] Resolve only the 31 security findings selected in the December 3 request; leave all other findings untouched.
+- [ ] Confirm allowed external image hosts and webhook destination policy before restricting URL-based behavior.
+- [x] Fix write-field allowlists, privileged finance-worker control, Magicplan access, and media-link exposure among the selected findings.
+- [x] Run targeted regression checks and update only selected findings that are actually resolved.
+- [ ] Resolve the earlier URL-target findings after destination requirements are confirmed.
 - [ ] Confirm whether private/internal webhook destinations are required and which image hosts are trusted.
 - [x] Run targeted regression checks and mark only the 23 resolved findings in the scanner.
 - [x] Protect selected message, worker, media, and staff operations with trusted internal credentials or scoped user permissions.

@@ -36,6 +36,12 @@ const HEADERS: Record<string, string> = {
   "Access-Control-Expose-Headers": "mcp-session-id, mcp-protocol-version",
   "Cache-Control": "no-store",
 };
+
+const SENSITIVE_FINANCE_OPERATION_IDS = new Set([
+  "delete_journal_cats_id_format",
+  "delete_journals_id_format",
+  "get_bookings_convert_to_invoice_bookingId",
+]);
 const JSON_HEADERS = { ...HEADERS, "Content-Type": "application/json; charset=utf-8" };
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: JSON_HEADERS });
@@ -156,8 +162,9 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
 
     const moduleName = op.module.toLowerCase();
     const method = op.m.toUpperCase();
-    const requiresPermission =
-      moduleName.startsWith("staff/") &&
+    const requiresPermission = SENSITIVE_FINANCE_OPERATION_IDS.has(op.id)
+      ? "integrations.manage"
+      : moduleName.startsWith("staff/") &&
       (method !== "GET" || op.id.includes("send_login_details"))
         ? "users.manage"
         : moduleName.startsWith("clients/") && method !== "GET"

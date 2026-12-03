@@ -122,9 +122,10 @@ test('customer phone numbers and message text are not written to selected diagno
 
 test('selected external mutations require an organization administrator', () => {
   const magicplan = read('supabase/functions/magicplan-mcp/index.ts');
-  assert.match(magicplan, /op\.m\.toUpperCase\(\) !== "GET"/);
+  assert.match(magicplan, /const user = await getAuthenticatedUser\(request\)/);
   assert.match(magicplan, /hasOrganizationPermission\(user, organizationId, requiredPermission\)/);
   assert.match(magicplan, /op\.id === "post_workspace_members_invite" \? "users\.manage" : "integrations\.manage"/);
+  assert.doesNotMatch(magicplan, /if \(op\.m\.toUpperCase\(\) !== "GET"\)/);
 
   const daftra = read('supabase/functions/daftra-mcp/index.ts');
   assert.match(daftra, /moduleName\.startsWith\("hr\/employee-asset\/"\).*"users\.manage"/s);
@@ -149,6 +150,23 @@ test('Daftra update bodies reject fields outside each operation schema', () => {
   const attendance = read('supabase/functions/daftra-mcp/modules/clients/client-attendance-log.ts');
   assert.match(attendance, /new Set\(\["client_id", "added_by", "time"\]\)/);
   assert.match(attendance, /sanitizeAttendanceLog\(args\.body\)/);
+});
+
+test('selected finance mutations and global resume controls require elevated access', () => {
+  const daftra = read('supabase/functions/daftra-mcp/index.ts');
+  assert.match(daftra, /SENSITIVE_FINANCE_OPERATION_IDS/);
+  assert.match(daftra, /delete_journal_cats_id_format/);
+  assert.match(daftra, /delete_journals_id_format/);
+  assert.match(daftra, /get_bookings_convert_to_invoice_bookingId/);
+
+  const financeWorker = read('supabase/functions/finance-worker/index.ts');
+  assert.match(financeWorker, /resume && !isTrustedServiceRequest\(req\)/);
+});
+
+test('shared-media download links expire quickly', () => {
+  const source = read('supabase/functions/media_signed_url/index.ts');
+  assert.match(source, /action === "download" \? 120 : 60/);
+  assert.doesNotMatch(source, /action === "download" \? 900 : 300/);
 });
 
 test('maintenance and number diagnostics are scoped to authorized records', () => {
