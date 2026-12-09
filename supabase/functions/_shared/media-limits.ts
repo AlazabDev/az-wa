@@ -22,6 +22,52 @@ export function isSupportedWhatsAppMime(mime: unknown): mime is string {
   return SUPPORTED_WHATSAPP_MIME_TYPES.has(mime.split(";")[0]?.trim().toLowerCase() ?? "");
 }
 
+function hasAscii(bytes: Uint8Array, offset: number, value: string): boolean {
+  if (bytes.length < offset + value.length) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (bytes[offset + index] !== value.charCodeAt(index)) return false;
+  }
+  return true;
+}
+
+export function detectImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes.length >= 8 &&
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((value, index) => bytes[index] === value)
+  ) {
+    return "image/png";
+  }
+  if (hasAscii(bytes, 0, "GIF87a") || hasAscii(bytes, 0, "GIF89a")) return "image/gif";
+  if (hasAscii(bytes, 0, "RIFF") && hasAscii(bytes, 8, "WEBP")) return "image/webp";
+  if (hasAscii(bytes, 0, "BM")) return "image/bmp";
+  if (hasAscii(bytes, 0, "II*\0") || hasAscii(bytes, 0, "MM\0*")) return "image/tiff";
+
+  if (hasAscii(bytes, 4, "ftyp") && bytes.length >= 12) {
+    const heicBrands = ["heic", "heix", "hevc", "hevx"];
+    if (heicBrands.some((brand) => hasAscii(bytes, 8, brand))) return "image/heic";
+    if (hasAscii(bytes, 8, "mif1") || hasAscii(bytes, 8, "msf1")) return "image/heif";
+  }
+  return null;
+}
+
+export function getVerifiedImageMime(bytes: Uint8Array, claimedMime: unknown): string {
+  const detectedMime = detectImageMime(bytes);
+  if (!detectedMime) throw new Error("File content is not a supported image");
+
+  if (claimedMime !== undefined && claimedMime !== null) {
+    if (typeof claimedMime !== "string") throw new Error("Image MIME type must be a string");
+    const normalizedClaim = claimedMime.split(";")[0]?.trim().toLowerCase();
+    const normalizedMime = normalizedClaim === "image/jpg" ? "image/jpeg" : normalizedClaim;
+    if (normalizedMime !== detectedMime) {
+      throw new Error("Image content does not match the declared MIME type");
+    }
+  }
+  return detectedMime;
+}
+
 export function sanitizeWhatsAppMediaFilename(value: unknown): string {
   if (typeof value !== "string") return "file";
   const leaf = value.normalize("NFKC").split(/[\\/]/).pop() ?? "";

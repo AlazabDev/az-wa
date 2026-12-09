@@ -39,7 +39,9 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
         headers: { 'Content-Type': 'application/json' },
         // Send only role+content — the server ignores anything else.
         body: JSON.stringify({
-          messages: next.map((t) => ({ role: t.role, content: t.content })),
+          messages: next
+            .filter((turn) => turn.role === 'user')
+            .map((turn) => ({ role: turn.role, content: turn.content })),
         }),
       });
       const data = await res.json().catch(() => ({}));

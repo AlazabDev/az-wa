@@ -5,8 +5,8 @@ import { loadAiConfig } from '@/lib/ai/config'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
-import { latestUserMessage } from '@/lib/ai/query'
-import { AiError, type ChatMessage } from '@/lib/ai/types'
+import { latestUserMessage, sanitizePlaygroundMessages } from '@/lib/ai/query'
+import { AiError } from '@/lib/ai/types'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -32,22 +32,7 @@ export async function POST(request: Request) {
     if (!limit.success) return rateLimitResponse(limit)
 
     const body = await request.json().catch(() => null)
-    const rawMessages = Array.isArray(body?.messages) ? body.messages : null
-    if (!rawMessages) {
-      return NextResponse.json({ error: t('ai.messagesRequired') }, { status: 400 })
-    }
-
-    const messages: ChatMessage[] = rawMessages
-      .filter(
-        (m: unknown): m is ChatMessage =>
-          !!m &&
-          typeof m === 'object' &&
-          ((m as ChatMessage).role === 'user' ||
-            (m as ChatMessage).role === 'assistant') &&
-          typeof (m as ChatMessage).content === 'string' &&
-          (m as ChatMessage).content.trim().length > 0,
-      )
-      .slice(-MAX_TURNS)
+    const messages = sanitizePlaygroundMessages(body?.messages, MAX_TURNS)
 
     if (messages.length === 0) {
       return NextResponse.json(

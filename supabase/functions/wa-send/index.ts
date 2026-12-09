@@ -73,8 +73,8 @@ Deno.serve(async (req) => {
     .eq("phone_e164", phoneE164)
     .maybeSingle();
   if (contactLookupError) return json({ error: "Unable to verify recipient" }, 500);
-  if (!existingContact && member.role !== "admin") {
-    return json({ error: "Only tenant administrators may send to a new recipient" }, 403);
+  if (!existingContact) {
+    return json({ error: "Recipient must be saved as a contact before sending" }, 403);
   }
   const waPayload: any = { messaging_product: "whatsapp", to: toPhone, type };
 
@@ -112,21 +112,7 @@ Deno.serve(async (req) => {
   const waJson = await waResp.json().catch(() => ({}));
   if (!waResp.ok) return json({ error: "WA API error", details: waJson }, waResp.status);
 
-  let contact = existingContact;
-  if (!contact) {
-    const ins = await admin
-      .from("contacts")
-      .insert({
-        tenant_id: num.tenant_id,
-        phone_e164: phoneE164,
-        wa_id: toPhone,
-        display_name: phoneE164,
-      })
-      .select("id")
-      .single();
-    if (ins.error) return json({ error: ins.error.message }, 500);
-    contact = ins.data;
-  }
+  const contact = existingContact;
 
   let { data: conv } = await admin
     .from("conversations")

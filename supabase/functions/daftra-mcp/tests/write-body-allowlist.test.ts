@@ -96,6 +96,12 @@ Deno.test("selected Daftra write bodies reject unapproved fields or fail closed"
     "post_package",
     "post_categories_update_display_order_type_format",
     "post_sales_orders_convert_to_invoice_id_format",
+    "put_estimate_appointments_id_format",
+    "put_credit_notes_id_format",
+    "put_invoices_edit_subscription_id_format",
+    "put_journal_cats_id_format",
+    "post_brand",
+    "put_invoice_payments_id_format",
   ];
 
   for (const operationId of selectedOperations) {

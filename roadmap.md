@@ -4,4 +4,4 @@
 - [x] Harden the selected Daftra, Magicplan, WhatsApp media, and upload paths.
 - [x] Run targeted tests, function type checks, and the application build.
 - [x] Update only the selected findings that were fixed or not applicable.
-- [ ] Confirm whether administrators may message phone numbers not saved as contacts.
+- [x] Restrict direct message recipients to contacts saved in the tenant.

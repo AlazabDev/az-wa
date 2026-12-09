@@ -60,15 +60,17 @@ test('privileged message, vision, media, and worker handlers require the interna
   }
 });
 
-test('broadcast and arbitrary-number messaging require elevated tenant access', () => {
+test('direct WhatsApp sending is limited to previously saved contacts', () => {
   const broadcast = read('supabase/functions/broadcast_send/index.ts');
   assert.match(broadcast, /getAuthenticatedUser\(req\)/);
   assert.match(broadcast, /hasTenantRole\(user\.userId, tenantId, \["admin"\]\)/);
   assert.match(broadcast, /sender\.phone_number_id !== phoneNumberId/);
 
   const sender = read('supabase/functions/wa-send/index.ts');
-  assert.match(sender, /existingContact && member\.role !== "admin"/);
-  assert.match(sender, /Only tenant administrators may send to a new recipient/);
+  assert.match(sender, /if \(!existingContact\)/);
+  assert.match(sender, /Recipient must be saved as a contact before sending/);
+  assert.doesNotMatch(sender, /Only tenant administrators may send to a new recipient/);
+  assert.doesNotMatch(sender, /\.from\("contacts"\)\s*\.insert/);
 });
 
 test('image analysis accepts uploaded content only and validates saved webhook destinations', () => {
@@ -127,10 +129,11 @@ test('legacy WhatsApp webhook requires Meta signatures and scopes status updates
 
 test('Daftra writes require app permissions and customer search strips filter syntax', () => {
   const daftra = read('supabase/functions/daftra-mcp/index.ts');
+  const daftraPermissions = read('supabase/functions/daftra-mcp/permissions.ts');
   assert.match(daftra, /getAuthenticatedUser\(request\)/);
-  assert.match(daftra, /users\.manage/);
-  assert.match(daftra, /contacts\.manage/);
   assert.match(daftra, /hasOrganizationPermission\(user, organizationId, requiresPermission\)/);
+  assert.match(daftraPermissions, /users\.manage/);
+  assert.match(daftraPermissions, /contacts\.manage/);
 
   const contacts = read('src/lib/contacts.functions.ts');
   assert.ok(contacts.includes('return code >= 32 && !/[%_*(),\\\\]/.test(ch);'));
@@ -158,11 +161,11 @@ test('selected external mutations require an organization administrator', () => 
   const magicplanClient = read('supabase/functions/magicplan-mcp/magicplan-client.ts');
   assert.match(magicplanClient, /sanitizeMagicplanProjectBody\(op\.id, args\.body\)/);
 
-  const daftra = read('supabase/functions/daftra-mcp/index.ts');
-  assert.match(daftra, /moduleName\.startsWith\("hr\/employee-asset\/"\).*"users\.manage"/s);
-  assert.match(daftra, /moduleName\.startsWith\("payment-gateways\/"\)/);
-  assert.match(daftra, /moduleName\.startsWith\("multi-entity-request\/"\)/);
-  assert.match(daftra, /moduleName\.startsWith\("work-orders\/"\) && method === "DELETE"/);
+  const daftraPermissions = read('supabase/functions/daftra-mcp/permissions.ts');
+  assert.match(daftraPermissions, /moduleName\.startsWith\("hr\/employee-asset\/"\).*"users\.manage"/s);
+  assert.match(daftraPermissions, /moduleName\.startsWith\("payment-gateways\/"\)/);
+  assert.match(daftraPermissions, /moduleName\.startsWith\("multi-entity-request\/"\)/);
+  assert.match(daftraPermissions, /moduleName\.startsWith\("work-orders\/"\) && method === "DELETE"/);
 
   const uberfix = read('supabase/functions/uberfix-mcp/index.ts');
   assert.match(uberfix, /name === "uberfix_cancel"[\s\S]*?hasOrganizationPermission\(user, organizationId, "integrations\.manage"\)/);
@@ -184,7 +187,7 @@ test('Daftra update bodies reject fields outside each operation schema', () => {
 });
 
 test('selected finance mutations and global resume controls require elevated access', () => {
-  const daftra = read('supabase/functions/daftra-mcp/index.ts');
+  const daftra = read('supabase/functions/daftra-mcp/permissions.ts');
   assert.match(daftra, /PRIVILEGED_WRITE_OPERATION_IDS/);
   assert.match(daftra, /delete_journal_cats_id_format/);
   assert.match(daftra, /delete_journals_id_format/);
@@ -196,6 +199,11 @@ test('selected finance mutations and global resume controls require elevated acc
     'post_categories_update_display_order_type_format',
     'post_invoices_add_bulk_refund_receipts_format',
     'delete_invoice_payments_id_format',
+    'put_leave_application_ID',
+    'delete_purchase_refunds_id_format',
+    'put_designation_id',
+    'put_employment_type_id',
+    'delete_expenses_id_format',
   ]) {
     assert.ok(daftra.includes(operationId), `Missing elevated access for ${operationId}`);
   }
@@ -234,7 +242,13 @@ test('new direct WhatsApp recipients require a matching contact or admin permiss
   assert.match(messaging, /p_permission: "users\.manage"/);
 
   const sender = read('supabase/functions/wa-send/index.ts');
-  assert.match(sender, /if \(!existingContact && member\.role !== "admin"\)/);
+  assert.match(sender, /if \(!existingContact\)/);
+});
+
+test('public readiness reports liveness without checking private WhatsApp configuration', () => {
+  const source = read('src/routes/readyz.ts');
+  assert.match(source, /status: "live"/);
+  assert.doesNotMatch(source, /supabaseAdmin|backend_list_webhook_secrets|webhookCredentials|not_ready/);
 });
 
 test('chatbot regex matching rejects nested repetition and bounds incoming text', () => {

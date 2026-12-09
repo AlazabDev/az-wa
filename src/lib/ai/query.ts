@@ -12,3 +12,21 @@ export function latestUserMessage(messages: ChatMessage[]): string {
   }
   return messages.length > 0 ? messages[messages.length - 1].content : ''
 }
+
+/** Keep only user-authored turns from the untrusted playground request. */
+export function sanitizePlaygroundMessages(value: unknown, maxTurns = 20): ChatMessage[] {
+  if (!Array.isArray(value)) return [];
+
+  const messages = value.filter((message): message is ChatMessage => {
+    if (!message || typeof message !== 'object') return false;
+    const candidate = message as Record<string, unknown>;
+    return (
+      candidate.role === 'user' &&
+      typeof candidate.content === 'string' &&
+      candidate.content.trim().length > 0
+    );
+  });
+
+  const limit = Math.max(1, Math.min(20, Math.trunc(maxTurns)));
+  return messages.slice(-limit);
+}

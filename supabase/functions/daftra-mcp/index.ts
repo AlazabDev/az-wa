@@ -6,6 +6,7 @@ import catalog from "./catalog.json" with { type: "json" };
 import type { Dict, Operation, ToolResult } from "./types.ts";
 import { isObject, toolResult } from "./types.ts";
 import { executeRegistered, validateRegistry } from "./modules/registry.ts";
+import { requiredDaftraPermission } from "./permissions.ts";
 import { expandSearchTerms, normalizeArabic } from "./arabic-aliases.ts";
 import {
   getAuthenticatedUser,
@@ -37,17 +38,6 @@ const HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-const PRIVILEGED_WRITE_OPERATION_IDS = new Set([
-  "delete_journal_cats_id_format",
-  "delete_journals_id_format",
-  "get_bookings_convert_to_invoice_bookingId",
-  "post_invoices",
-  "post_sales_orders_convert_to_invoice_id_format",
-  "delete_credit_notes_id_format",
-  "post_categories_update_display_order_type_format",
-  "post_invoices_add_bulk_refund_receipts_format",
-  "delete_invoice_payments_id_format",
-]);
 const JSON_HEADERS = { ...HEADERS, "Content-Type": "application/json; charset=utf-8" };
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: JSON_HEADERS });
@@ -166,24 +156,7 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
     const op = BY_ID.get(args.operation_id);
     if (!op) return toolResult("Unknown operation_id", true);
 
-    const moduleName = op.module.toLowerCase();
-    const method = op.m.toUpperCase();
-    const requiresPermission = PRIVILEGED_WRITE_OPERATION_IDS.has(op.id)
-      ? "integrations.manage"
-      : moduleName.startsWith("staff/") &&
-      (method !== "GET" || op.id.includes("send_login_details"))
-        ? "users.manage"
-        : moduleName.startsWith("clients/") && method !== "GET"
-          ? "contacts.manage"
-          : moduleName.startsWith("hr/employee-asset/") && method !== "GET"
-            ? "users.manage"
-            : (moduleName.startsWith("multi-entity-request/") ||
-                  moduleName.startsWith("payment-gateways/")) &&
-                method !== "GET"
-              ? "integrations.manage"
-              : moduleName.startsWith("work-orders/") && method === "DELETE"
-                ? "integrations.manage"
-          : null;
+    const requiresPermission = requiredDaftraPermission(op);
 
     if (requiresPermission) {
       const user = await getAuthenticatedUser(request);

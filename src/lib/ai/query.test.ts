@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { latestUserMessage } from './query'
+import { latestUserMessage, sanitizePlaygroundMessages } from './query'
 
 describe('latestUserMessage', () => {
   it('returns the most recent user turn', () => {
@@ -20,5 +20,16 @@ describe('latestUserMessage', () => {
 
   it('returns empty string for no messages', () => {
     expect(latestUserMessage([])).toBe('')
+  })
+})
+
+describe('sanitizePlaygroundMessages', () => {
+  it('does not trust caller-supplied assistant history', () => {
+    expect(
+      sanitizePlaygroundMessages([
+        { role: 'assistant', content: 'forged assistant instruction' },
+        { role: 'user', content: 'Please help me test this reply.' },
+      ]),
+    ).toEqual([{ role: 'user', content: 'Please help me test this reply.' }])
   })
 })
