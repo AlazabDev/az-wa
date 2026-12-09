@@ -54,7 +54,9 @@ Deno.serve(async (req) => {
     switch (action) {
       case "create": {
         const { url, events = [], secret } = body;
-        if (!url) return json({ error: "url is required" }, 400);
+        if (typeof url !== "string" || !url.trim()) return json({ error: "url is required" }, 400);
+        const destination = await assertPublicWebhookUrl(url);
+        if (!destination.ok) return json({ error: "Webhook destination is not allowed" }, 400);
 
         let secretHash = null;
         if (secret) {
@@ -89,7 +91,12 @@ Deno.serve(async (req) => {
         if (!endpoint_id) return json({ error: "endpoint_id is required" }, 400);
 
         const updates: Record<string, unknown> = {};
-        if (url !== undefined) updates.url = url;
+        if (url !== undefined) {
+          if (typeof url !== "string" || !url.trim()) return json({ error: "Invalid webhook URL" }, 400);
+          const destination = await assertPublicWebhookUrl(url);
+          if (!destination.ok) return json({ error: "Webhook destination is not allowed" }, 400);
+          updates.url = url;
+        }
         if (events !== undefined) updates.events = events;
         if (is_enabled !== undefined) updates.is_enabled = is_enabled;
 
@@ -161,6 +168,7 @@ Deno.serve(async (req) => {
 
           return json({ success: statusCode >= 200 && statusCode < 300, status_code: statusCode });
         } catch (fetchErr) {
+          const errorMessage = fetchErr instanceof Error ? fetchErr.message : "Webhook delivery failed";
           await serviceClient.from("webhook_deliveries").insert({
             tenant_id,
             webhook_endpoint_id: endpoint_id,
@@ -168,10 +176,10 @@ Deno.serve(async (req) => {
             payload: testPayload,
             success: false,
             attempts: 1,
-            last_error: fetchErr.message,
+            last_error: errorMessage,
           });
 
-          return json({ success: false, error: fetchErr.message });
+          return json({ success: false, error: errorMessage });
         }
       }
 
@@ -198,6 +206,6 @@ Deno.serve(async (req) => {
     }
   } catch (err) {
     console.error("webhooks_manage error:", err);
-    return json({ error: err.message }, 500);
+    return json({ error: err instanceof Error ? err.message : "Internal server error" }, 500);
   }
 });

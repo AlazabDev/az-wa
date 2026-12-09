@@ -74,3 +74,58 @@ Deno.test("Daftra writes enforce required fields and declared primitive types", 
     "name is required",
   );
 });
+
+Deno.test("selected Daftra write bodies reject unapproved fields or fail closed", () => {
+  const selectedOperations = [
+    "post_purchase_debit_note",
+    "put_suppliers_id_format",
+    "put_purchase_orders_id_format",
+    "put_department_id",
+    "put_invoice_appointments_id_format",
+    "put_employee_asset_id",
+    "put_designation_id",
+    "post_time_tracking_format",
+    "post_invoices",
+    "put_estimates_id_format",
+    "put_purchase_invoices_id_format",
+    "put_cost_center_ID",
+    "post_stock_transactions_format",
+    "put_employment_type_id",
+    "post_product_bundle",
+    "put_le_workflow_type_entity_workflow_id_record_id",
+    "post_package",
+    "post_categories_update_display_order_type_format",
+    "post_sales_orders_convert_to_invoice_id_format",
+  ];
+
+  for (const operationId of selectedOperations) {
+    try {
+      sanitizeDaftraWriteBody(operationById(operationId), { unapproved_admin_field: true });
+      throw new Error(`${operationId} accepted an unapproved field`);
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !/Unsupported field|Unsupported category display-order position|No trusted Daftra body schema|has an invalid value/.test(error.message)
+      ) {
+        throw error;
+      }
+    }
+  }
+});
+
+Deno.test("Daftra category display-order accepts only numeric positions and category ids", () => {
+  const clean = sanitizeDaftraWriteBody(
+    operationById("post_categories_update_display_order_type_format"),
+    { "0": 12, "1": 34 },
+  );
+  if (JSON.stringify(clean) !== JSON.stringify({ "0": 12, "1": 34 })) {
+    throw new Error("Documented category order values were not preserved");
+  }
+  expectRejected(
+    () => sanitizeDaftraWriteBody(
+      operationById("post_categories_update_display_order_type_format"),
+      { arbitrary: 12 },
+    ),
+    "Unsupported category display-order position",
+  );
+});

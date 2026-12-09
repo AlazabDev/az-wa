@@ -37,27 +37,6 @@ export class VisionService {
     return data.data.analysis;
   }
 
-  async analyzeImageFromUrl(
-    imageUrl: string,
-    caption?: string,
-    conversationId?: string,
-    requestId?: string,
-  ): Promise<ImageAnalysis> {
-    const { data, error } = await supabase.functions.invoke("ai_image_analyze", {
-      body: {
-        image_url: imageUrl,
-        caption,
-        conversation_id: conversationId,
-        request_id: requestId,
-      },
-    });
-
-    if (error) throw new Error(error.message);
-    if (!data.success) throw new Error(data.error);
-
-    return data.data.analysis;
-  }
-
   private fileToBase64(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();

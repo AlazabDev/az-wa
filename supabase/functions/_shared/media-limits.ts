@@ -22,6 +22,18 @@ export function isSupportedWhatsAppMime(mime: unknown): mime is string {
   return SUPPORTED_WHATSAPP_MIME_TYPES.has(mime.split(";")[0]?.trim().toLowerCase() ?? "");
 }
 
+export function sanitizeWhatsAppMediaFilename(value: unknown): string {
+  if (typeof value !== "string") return "file";
+  const leaf = value.normalize("NFKC").split(/[\\/]/).pop() ?? "";
+  const safe = leaf
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[^A-Za-z0-9._-]/g, "_")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^\.+/, "")
+    .slice(0, 120);
+  return safe || "file";
+}
+
 export async function readMediaResponse(response: Response): Promise<Uint8Array> {
   const contentLength = response.headers.get("content-length");
   if (contentLength !== null) {

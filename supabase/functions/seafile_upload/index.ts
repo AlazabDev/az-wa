@@ -2,6 +2,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
 import { isTrustedServiceRequest } from "../_shared/access-control.ts";
 import { assertPublicWebhookUrl } from "../_shared/ssrf.ts";
+import {
+  isSupportedWhatsAppMime,
+  MAX_WHATSAPP_MEDIA_BYTES,
+  readMediaResponse,
+  sanitizeWhatsAppMediaFilename,
+} from "../_shared/media-limits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,6 +42,12 @@ Deno.serve(async (req) => {
     const { tenant_id, media_id, file_name, mime_type, message_id, file_url } = body;
 
     if (!tenant_id) return json({ error: "tenant_id is required" }, 400);
+    if (file_name !== undefined && file_name !== null && typeof file_name !== "string") {
+      return json({ error: "file_name must be a string" }, 400);
+    }
+    if (mime_type !== undefined && mime_type !== null && typeof mime_type !== "string") {
+      return json({ error: "mime_type must be a string" }, 400);
+    }
 
     if (message_id) {
       const { data: message } = await serviceClient
@@ -57,7 +69,10 @@ Deno.serve(async (req) => {
 
     // Step 1: Download the file (from WA media API or direct URL)
     let fileBytes: Uint8Array;
-    let actualFileName = file_name || `media_${Date.now()}`;
+    let actualMimeType: string | null = null;
+    let actualFileName = typeof file_name === "string" && file_name.trim()
+      ? sanitizeWhatsAppMediaFilename(file_name)
+      : `media_${Date.now()}`;
 
     if (media_id) {
       // Download from WhatsApp Cloud API
@@ -74,6 +89,18 @@ Deno.serve(async (req) => {
         return json({ error: "Failed to get media URL from Meta", details: mediaInfo }, 502);
       }
 
+      actualMimeType = normalizeMimeType(mediaInfo.mime_type);
+      if (!actualMimeType || !isSupportedWhatsAppMime(actualMimeType)) {
+        return json({ error: "Unsupported file type" }, 415);
+      }
+      if (typeof mediaInfo.file_size === "number" && mediaInfo.file_size > MAX_WHATSAPP_MEDIA_BYTES) {
+        return json({ error: "File exceeds the 25 MiB limit" }, 413);
+      }
+      const requestedMimeType = normalizeMimeType(mime_type);
+      if (requestedMimeType && requestedMimeType !== actualMimeType) {
+        return json({ error: "File type does not match WhatsApp media" }, 415);
+      }
+
       // Download actual file
       const fileRes = await fetch(mediaInfo.url, {
         headers: { Authorization: `Bearer ${waAccessToken}` },
@@ -83,10 +110,10 @@ Deno.serve(async (req) => {
         return json({ error: "Failed to download media from Meta" }, 502);
       }
 
-      fileBytes = new Uint8Array(await fileRes.arrayBuffer());
+      fileBytes = await readMediaResponse(fileRes);
 
       // Generate file extension from mime
-      const ext = getExtFromMime(mime_type || mediaInfo.mime_type || "");
+      const ext = getExtFromMime(actualMimeType);
       if (!file_name) {
         actualFileName = `wa_${media_id.substring(0, 10)}_${Date.now()}${ext}`;
       }
@@ -97,9 +124,25 @@ Deno.serve(async (req) => {
       if (!fileRes.ok) {
         return json({ error: "Failed to download file from URL" }, 502);
       }
-      fileBytes = new Uint8Array(await fileRes.arrayBuffer());
+      const responseMimeType = normalizeMimeType(fileRes.headers.get("content-type"));
+      const requestedMimeType = normalizeMimeType(mime_type);
+      actualMimeType = responseMimeType ?? requestedMimeType;
+      if (!actualMimeType || !isSupportedWhatsAppMime(actualMimeType)) {
+        return json({ error: "Unsupported file type" }, 415);
+      }
+      if (responseMimeType && requestedMimeType && responseMimeType !== requestedMimeType) {
+        return json({ error: "File type does not match the requested type" }, 415);
+      }
+      fileBytes = await readMediaResponse(fileRes);
     } else {
       return json({ error: "media_id or file_url is required" }, 400);
+    }
+
+    if (fileBytes.byteLength > MAX_WHATSAPP_MEDIA_BYTES) {
+      return json({ error: "File exceeds the 25 MiB limit" }, 413);
+    }
+    if (!actualMimeType || !isSupportedWhatsAppMime(actualMimeType)) {
+      return json({ error: "Unsupported file type" }, 415);
     }
 
     // Step 2: Organize by tenant/year-month
@@ -139,9 +182,11 @@ Deno.serve(async (req) => {
 
     // Upload the file
     const formData = new FormData();
+    const uploadBuffer = new ArrayBuffer(fileBytes.byteLength);
+    new Uint8Array(uploadBuffer).set(fileBytes);
     formData.append(
       "file",
-      new Blob([fileBytes], { type: mime_type || "application/octet-stream" }),
+      new Blob([uploadBuffer], { type: actualMimeType }),
       actualFileName,
     );
     formData.append("parent_dir", folderPath);
@@ -192,7 +237,7 @@ Deno.serve(async (req) => {
         file_name: actualFileName,
         seafile_path: seafilePath,
         size_bytes: fileBytes.length,
-        mime_type: mime_type || null,
+        mime_type: actualMimeType,
         media_id: media_id || null,
       },
     });
@@ -206,7 +251,7 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error("seafile_upload error:", err);
-    return json({ error: err.message }, 500);
+    return json({ error: err instanceof Error ? err.message : "Internal server error" }, 500);
   }
 });
 
@@ -227,4 +272,10 @@ function getExtFromMime(mime: string): string {
     "application/msword": ".doc",
   };
   return map[mime] || "";
+}
+
+function normalizeMimeType(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const mime = value.split(";")[0]?.trim().toLowerCase();
+  return mime || null;
 }

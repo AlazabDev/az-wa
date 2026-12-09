@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { META_WEBHOOK_CALLBACK_URL } from "@/lib/meta/public-config";
 
 export type WebhookEndpointRow = {
   id: string;
@@ -220,6 +221,9 @@ export const upsertWebhookEndpoint = createServerFn({ method: "POST" })
       context as unknown as ServerContext,
       "webhooks.manage",
     );
+    if (typeof data.url !== "string" || data.url.trim() !== META_WEBHOOK_CALLBACK_URL) {
+      throw new Error("Meta webhook URL must match the configured production callback");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
 
@@ -262,7 +266,7 @@ export const upsertWebhookEndpoint = createServerFn({ method: "POST" })
       organization_id: organizationId,
       meta_app_id: data.metaAppId,
       endpoint_type: data.endpointType,
-      url: data.url.trim(),
+      url: META_WEBHOOK_CALLBACK_URL,
       status: data.status,
       verify_token_credential_id: verifyCredentialId,
       app_secret_credential_id: appSecretCredentialId,
@@ -344,32 +348,16 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       "backend_list_webhook_secrets",
     );
     if (secretError) throw new Error(secretError.message);
+    if (endpoint.url.trim() !== META_WEBHOOK_CALLBACK_URL) {
+      throw new Error("Meta verification is allowed only for the configured production callback");
+    }
     const secret = ((secrets ?? []) as WebhookSecretRow[]).find(
       (row) => row.webhook_endpoint_id === data.endpointId,
     );
     if (!secret?.verify_token) throw new Error("Verify token is not configured");
     const challenge = randomUUID();
 
-    const target = new URL(String(endpoint.url));
-    if (target.protocol !== "https:") {
-      throw new Error("Webhook endpoint must use secure HTTPS protocol");
-    }
-
-    // التحقق من أن الوجهة خارجية عامة وليست شبكة داخلية (SSRF Protection)
-    const hostname = target.hostname.toLowerCase();
-    const isPrivateOrLocal =
-      hostname === "localhost" ||
-      hostname.endsWith(".local") ||
-      hostname.endsWith(".internal") ||
-      /^127\./.test(hostname) ||
-      /^10\./.test(hostname) ||
-      /^192\.168\./.test(hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname);
-
-    if (isPrivateOrLocal) {
-      throw new Error("Requests to internal or private IP ranges are strictly blocked.");
-    }
-
+    const target = new URL(META_WEBHOOK_CALLBACK_URL);
     target.searchParams.set("hub.mode", "subscribe");
     target.searchParams.set("hub.verify_token", secret.verify_token);
     target.searchParams.set("hub.challenge", challenge);
@@ -379,11 +367,13 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
     try {
       const response = await fetch(target, {
         signal: AbortSignal.timeout(10_000),
-        redirect: "error", // منع التحويل التلقائي لتفادي تجاوز الفحص
+        redirect: "manual",
       });
       const body = (await response.text()).trim();
       ok = response.ok && body === challenge;
-      detail = ok
+      detail = response.status >= 300 && response.status < 400
+        ? `HTTP ${response.status} · redirect blocked`
+        : ok
         ? `HTTP ${response.status} · challenge matched`
         : `HTTP ${response.status} · challenge ${body === challenge ? "matched" : "mismatch"}`;
     } catch (error) {

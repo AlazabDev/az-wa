@@ -87,6 +87,25 @@ function buildUrl(op: Operation, args: Dict): URL {
 
 const WRITE_BODY_ALLOWLIST_OPERATION_IDS = new Set([
   "post_products_format",
+  "post_purchase_debit_note",
+  "put_suppliers_id_format",
+  "put_purchase_orders_id_format",
+  "put_department_id",
+  "put_invoice_appointments_id_format",
+  "put_employee_asset_id",
+  "put_designation_id",
+  "post_time_tracking_format",
+  "post_invoices",
+  "put_estimates_id_format",
+  "put_purchase_invoices_id_format",
+  "put_cost_center_ID",
+  "post_stock_transactions_format",
+  "put_employment_type_id",
+  "post_product_bundle",
+  "put_le_workflow_type_entity_workflow_id_record_id",
+  "post_package",
+  "post_categories_update_display_order_type_format",
+  "post_sales_orders_convert_to_invoice_id_format",
   "post_taxes_format",
   "put_taxes_id_format",
   "post_bookings_add",
@@ -112,6 +131,33 @@ const WRITE_BODY_ALLOWLIST_OPERATION_IDS = new Set([
 ]);
 
 function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unknown {
+  if (Array.isArray(schema.allOf)) {
+    const mergedProperties: Dict = {};
+    const mergedRequired = new Set<string>(
+      Array.isArray(schema.required)
+        ? schema.required.filter((field): field is string => typeof field === "string")
+        : [],
+    );
+    let mergedType = schema.type;
+    for (const component of schema.allOf) {
+      if (!isObject(component)) throw new Error(`${path} has an invalid schema`);
+      if (typeof component.type === "string") mergedType = component.type;
+      if (isObject(component.properties)) Object.assign(mergedProperties, component.properties);
+      if (Array.isArray(component.required)) {
+        for (const field of component.required) {
+          if (typeof field === "string") mergedRequired.add(field);
+        }
+      }
+    }
+    return sanitizeAgainstSchema(value, {
+      ...schema,
+      type: mergedType,
+      properties: mergedProperties,
+      required: [...mergedRequired],
+      allOf: undefined,
+    }, path);
+  }
+
   if (value === null && schema.nullable === true) return null;
 
   const type = schema.type;
@@ -119,6 +165,13 @@ function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unkn
     if (!isObject(value)) throw new Error(`${path} must be an object`);
     const properties = isObject(schema.properties) ? schema.properties : {};
     const required = Array.isArray(schema.required) ? schema.required : [];
+
+    for (const field of Object.keys(value)) {
+      if (!Object.hasOwn(properties, field) || !isObject(properties[field])) {
+        throw new Error(`Unsupported field: ${path}.${field}`);
+      }
+    }
+
     for (const field of required) {
       if (typeof field === "string" && !Object.hasOwn(value, field)) {
         throw new Error(`${path}.${field} is required`);
@@ -128,9 +181,7 @@ function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unkn
     const result = Object.create(null) as Dict;
     for (const [field, fieldValue] of Object.entries(value)) {
       const fieldSchema = properties[field];
-      if (!Object.hasOwn(properties, field) || !isObject(fieldSchema)) {
-        throw new Error(`Unsupported field: ${path}.${field}`);
-      }
+      if (!isObject(fieldSchema)) throw new Error(`Unsupported field: ${path}.${field}`);
       result[field] = sanitizeAgainstSchema(fieldValue, fieldSchema, `${path}.${field}`);
     }
     return result;
@@ -171,6 +222,22 @@ export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Di
     throw new Error("Operation does not use the selected write-body allowlist");
   }
   if (!isObject(body)) throw new Error("Daftra write body must be an object");
+
+  if (operation.id === "post_categories_update_display_order_type_format") {
+    const entries = Object.entries(body);
+    if (entries.length === 0) throw new Error("Category display order must not be empty");
+    const result = Object.create(null) as Dict;
+    for (const [position, categoryId] of entries) {
+      if (!/^(0|[1-9]\d*)$/.test(position)) {
+        throw new Error(`Unsupported category display-order position: ${position}`);
+      }
+      if (typeof categoryId !== "number" || !Number.isInteger(categoryId) || categoryId < 1) {
+        throw new Error(`Invalid category id for position ${position}`);
+      }
+      result[position] = categoryId;
+    }
+    return result;
+  }
 
   const bodyDefinition = isObject(operation.body) ? operation.body : null;
   const jsonDefinition = bodyDefinition && isObject(bodyDefinition["application/json"])

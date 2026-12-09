@@ -14,5 +14,5 @@
 # Project Architecture Rules
 
 - Shared Supabase Edge Function authorization and public-destination checks belong in `_shared/access-control.ts` and `_shared/ssrf.ts` so exposed handlers fail closed consistently.
-- WhatsApp media download paths share `_shared/media-limits.ts` so every inbound archive enforces the same byte ceiling before storage.
+- WhatsApp media download paths share `_shared/media-limits.ts` so every inbound archive enforces the same byte ceiling and safe filename normalization before storage.
 - The root route owns one Supabase auth-state listener and invalidates protected routing on identity changes, so expired sessions cannot leave private screens active.

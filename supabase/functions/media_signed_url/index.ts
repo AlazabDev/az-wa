@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     }
 
     // Keep bearer-link exposure brief after a user's organization access changes.
-    const expiresIn = action === "download" ? 120 : 60;
+    const expiresIn = 30;
     const { data: signedUrl, error: urlErr } = await serviceClient.storage
       .from(media.storage_bucket)
       .createSignedUrl(media.storage_key, expiresIn, {

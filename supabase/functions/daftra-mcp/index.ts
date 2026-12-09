@@ -37,10 +37,16 @@ const HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-const SENSITIVE_FINANCE_OPERATION_IDS = new Set([
+const PRIVILEGED_WRITE_OPERATION_IDS = new Set([
   "delete_journal_cats_id_format",
   "delete_journals_id_format",
   "get_bookings_convert_to_invoice_bookingId",
+  "post_invoices",
+  "post_sales_orders_convert_to_invoice_id_format",
+  "delete_credit_notes_id_format",
+  "post_categories_update_display_order_type_format",
+  "post_invoices_add_bulk_refund_receipts_format",
+  "delete_invoice_payments_id_format",
 ]);
 const JSON_HEADERS = { ...HEADERS, "Content-Type": "application/json; charset=utf-8" };
 const response = (value: unknown, status = 200) =>
@@ -162,7 +168,7 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
 
     const moduleName = op.module.toLowerCase();
     const method = op.m.toUpperCase();
-    const requiresPermission = SENSITIVE_FINANCE_OPERATION_IDS.has(op.id)
+    const requiresPermission = PRIVILEGED_WRITE_OPERATION_IDS.has(op.id)
       ? "integrations.manage"
       : moduleName.startsWith("staff/") &&
       (method !== "GET" || op.id.includes("send_login_details"))
