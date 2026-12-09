@@ -33,9 +33,9 @@ export const INTEGRATION_DIRECTORY: readonly IntegrationDirectoryItem[] = [
   },
   {
     id: "storage",
-    title: "MinIO / S3",
-    description: "تهيئة الأرشفة وفحص اتصال MinIO من صفحة Webhooks، واستعراض الوسائط من قسم الوسائط.",
-    requiredEnvironmentNames: ["MINIO_ENDPOINT", "MINIO_BUCKET", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY"],
+    title: "Nextcloud",
+    description: "تهيئة الأرشفة وفحص اتصال Nextcloud من صفحة Webhooks، واستعراض الوسائط من قسم الوسائط.",
+    requiredEnvironmentNames: ["NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD"],
     actions: [
       { label: "اختبار التخزين", to: "/webhooks" },
       { label: "الوسائط", to: "/media" },
@@ -71,13 +71,13 @@ export type HelpEntry = { question: string; answer: string; route: IntegrationRo
 export const AZWA_HELP_ENTRIES: readonly HelpEntry[] = [
   { question: "كيف أربط رقم واتساب جديدًا؟", answer: "افتح أرقام الهواتف واستخدم تسجيل Meta المضمّن. ثم تحقق من حالة الرقم في الفحص الصحي.", route: "/numbers", linkLabel: "أرقام الهواتف" },
   { question: "أين أفحص وصول Webhook؟", answer: "صفحة خطافات الويب تعرض الإعداد والتشخيص وسجل حركة الطلبات بحسب الصلاحيات.", route: "/webhooks", linkLabel: "خطافات الويب" },
-  { question: "أين أحفظ مفتاح Meta أو MinIO؟", answer: "تُحفظ القيم السرية على الخادم. هذه الواجهة تعرض أسماء المتغيرات وسجلات الاعتمادات المصرّح بها، ولا تكشف قيم التوكنات.", route: "/credentials", linkLabel: "مفاتيح الربط" },
-  { question: "كيف أختبر الاتصال بالتخزين؟", answer: "توجد عملية فحص اتصال MinIO على صفحة خطافات الويب؛ ظهور اسم المتغير لا يثبت سلامة الاتصال.", route: "/webhooks", linkLabel: "اختبار MinIO" },
+  { question: "أين أحفظ مفتاح Meta أو Nextcloud؟", answer: "تُحفظ القيم السرية على الخادم. هذه الواجهة تعرض أسماء المتغيرات وسجلات الاعتمادات المصرّح بها، ولا تكشف قيم التوكنات.", route: "/credentials", linkLabel: "مفاتيح الربط" },
+  { question: "كيف أختبر الاتصال بالتخزين؟", answer: "توجد عملية فحص اتصال Nextcloud على صفحة خطافات الويب؛ ظهور اسم المتغير لا يثبت سلامة الاتصال.", route: "/webhooks", linkLabel: "اختبار Nextcloud" },
   { question: "كيف أتحقق من جاهزية الإنتاج؟", answer: "افتح الصحة والتشخيص واطلع على نتائج الاختبارات الفعلية. النتيجة لا تغني عن اختبارات النشر والتكامل.", route: "/health", linkLabel: "الصحة والتشخيص" },
   { question: "هل مجرد حفظ الرقم يفعّل واتساب؟", answer: "لا؛ يجب استكمال الربط المعتمد من Meta والتحقق من اشتراك Webhook وحالة الرقم وصلاحيات الإرسال.", route: "/numbers", linkLabel: "الأرقام" },
   { question: "لماذا لا تظهر المحادثات؟", answer: "تحقق من نطاق المحفظة وWABA والرقم وصلاحيات المستخدم، ثم راجع سجل الرسائل وWebhooks. عدم ظهور المحادثات لا يثبت حذفها.", route: "/inbox", linkLabel: "صندوق الوارد" },
   { question: "أين تحفظ قوالب الرسائل؟", answer: "تُعرض قوالب Meta المعتمدة والمتزامنة بحسب WABA. لا يمكن إرسال قالب قيد المراجعة أو غير معتمد.", route: "/templates", linkLabel: "قوالب الرسائل" },
-  { question: "هل عرض الوسائط يحذف ملفات MinIO؟", answer: "لا؛ مجرد التصفح لا يعني تنفيذ حذف في خدمة التخزين. راجع صلاحيات إدارة الوسائط وسياسات الاحتفاظ قبل أي إزالة.", route: "/media", linkLabel: "الوسائط" },
+  { question: "هل عرض الوسائط يحذف ملفات Nextcloud؟", answer: "لا؛ مجرد التصفح لا يعني تنفيذ حذف في خدمة التخزين. راجع صلاحيات إدارة الوسائط وسياسات الاحتفاظ قبل أي إزالة.", route: "/media", linkLabel: "الوسائط" },
   { question: "أين سجلات واجهات API؟", answer: "يمكن مراجعة العمليات وأخطاء استدعاءات API من سجل واجهات API وفق الصلاحيات.", route: "/api-logs", linkLabel: "سجل API" },
 ];
 

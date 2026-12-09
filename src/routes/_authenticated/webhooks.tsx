@@ -40,7 +40,7 @@ import {
   loadWebhookAdminContext,
   reconcileMetaWebhook,
   setWebhookEndpointStatus,
-  testMinioConnectivity,
+  testStorageConnectivity,
   testWebhookChallenge,
   upsertWebhookEndpoint,
   type WebhookEndpointRow,
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/_authenticated/webhooks")({
       {
         name: "description",
         content:
-          "Manage Meta webhook endpoints, verify tokens, app secrets and MinIO media storage — all configured server-side without exposing secrets to the browser.",
+          "Manage Meta webhook endpoints, verify tokens, app secrets and Nextcloud media storage — all configured server-side without exposing secrets to the browser.",
       },
     ],
   }),
@@ -115,14 +115,14 @@ function StatusDot({ ok }: { ok: boolean | null }) {
   );
 }
 
-// ─── MinIO Status Card ────────────────────────────────────────────────────────
+// ─── Storage (Nextcloud) Status Card ──────────────────────────────────────────
 
-function MinioStatusCard({
-  minio,
+function StorageStatusCard({
+  storage,
   onTest,
   testing,
 }: {
-  minio: WebhookAdminContext["minio"];
+  storage: WebhookAdminContext["storage"];
   onTest: () => void;
   testing: boolean;
 }) {
@@ -132,7 +132,7 @@ function MinioStatusCard({
         <div className="flex items-center gap-2">
           <HardDrive className="h-5 w-5 text-primary" />
           <div>
-            <h2 className="text-sm font-semibold">Milano MinIO Storage</h2>
+            <h2 className="text-sm font-semibold">Nextcloud Storage</h2>
             <p className="text-xs text-muted-foreground">
               Incoming WhatsApp media is archived here automatically.
             </p>
@@ -148,20 +148,11 @@ function MinioStatusCard({
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         {[
-          {
-            label: "Endpoint",
-            value: minio.endpoint || "Not configured",
-            mono: true,
-          },
-          { label: "Bucket", value: minio.bucket || "az-bk-whatsapp", mono: true },
-          { label: "Region", value: minio.region || "us-east-1", mono: true },
-          {
-            label: "SSL",
-            value: minio.useSSL ? "Enabled" : "Disabled",
-            mono: false,
-          },
+          { label: "Server", value: storage.endpoint || "Not configured", mono: true },
+          { label: "Folder", value: storage.folder, mono: true },
+          { label: "User", value: storage.user || "Not configured", mono: true },
         ].map((item) => (
           <div key={item.label} className="rounded-lg border border-border bg-muted/20 p-3">
             <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -177,15 +168,15 @@ function MinioStatusCard({
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        <StatusDot ok={minio.configured ? minio.endpointReachable : false} />
+        <StatusDot ok={storage.configured ? storage.endpointReachable : false} />
         <span className="text-xs text-muted-foreground">
-          {!minio.configured
-            ? "Not configured — set MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY"
-            : minio.endpointReachable === null
+          {!storage.configured
+            ? "Not configured — set NEXTCLOUD_URL, NEXTCLOUD_USER, NEXTCLOUD_APP_PASSWORD"
+            : storage.endpointReachable === null
               ? "Connectivity not yet tested"
-              : minio.endpointReachable
-                ? "Endpoint reachable"
-                : "Endpoint unreachable — check server connectivity"}
+              : storage.endpointReachable
+                ? "Connected and authenticated"
+                : "Connection failed — check server connectivity and the app password"}
         </span>
       </div>
 
@@ -193,16 +184,14 @@ function MinioStatusCard({
         <p>
           Object path pattern:{" "}
           <span className="font-mono text-foreground">
-            {minio.bucket}/&lt;year&gt;/&lt;month&gt;/&lt;type&gt;/&lt;media-id&gt;.&lt;ext&gt;
+            {storage.folder}/&lt;year&gt;/&lt;month&gt;/&lt;type&gt;/&lt;media-id&gt;.&lt;ext&gt;
           </span>
         </p>
         <p>
-          Presigned URL expiry: <span className="font-mono text-foreground">15 minutes</span> (UI
-          download), <span className="font-mono text-foreground">7 days</span> (max)
+          Files are served through AzWA permanent tokenised links; Nextcloud credentials never
+          reach the browser.
         </p>
-        <p>
-          Pipeline: Meta CDN → AzWA server → MinIO bucket (no binary passes through the browser)
-        </p>
+        <p>Pipeline: Meta CDN → AzWA server → Nextcloud (WebDAV)</p>
       </div>
     </section>
   );
@@ -738,12 +727,12 @@ function WebhooksPage() {
 
   const loadCtx = useServerFn(loadWebhookAdminContext);
   const doReconcile = useServerFn(reconcileMetaWebhook);
-  const doTestMinio = useServerFn(testMinioConnectivity);
+  const doTestStorage = useServerFn(testStorageConnectivity);
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<WebhookEndpointRow | null>(null);
   const [reconciling, setReconciling] = useState(false);
-  const [testingMinio, setTestingMinio] = useState(false);
+  const [testingStorage, setTestingStorage] = useState(false);
   const [search, setSearch] = useState("");
 
   const {
@@ -775,17 +764,17 @@ function WebhooksPage() {
     }
   }
 
-  async function handleTestMinio() {
-    setTestingMinio(true);
+  async function handleTestStorage() {
+    setTestingStorage(true);
     try {
-      const result = await doTestMinio({ data: {} });
-      if (result.ok) toast.success(`MinIO reachable: ${result.detail}`);
-      else toast.error(`MinIO unreachable: ${result.detail}`);
+      const result = await doTestStorage({ data: {} });
+      if (result.ok) toast.success(`Nextcloud connected: ${result.detail}`);
+      else toast.error(`Nextcloud connection failed: ${result.detail}`);
       await refetch();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "MinIO test failed");
+      toast.error(err instanceof Error ? err.message : "Storage test failed");
     } finally {
-      setTestingMinio(false);
+      setTestingStorage(false);
     }
   }
 
@@ -797,7 +786,7 @@ function WebhooksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Webhooks"
-        description="Manage Meta webhook endpoints, verify tokens, app secrets, and MinIO media storage. Secrets never leave the server."
+        description="Manage Meta webhook endpoints, verify tokens, app secrets, and Nextcloud media storage. Secrets never leave the server."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -884,9 +873,9 @@ function WebhooksPage() {
         </div>
       </Panel>
 
-      {/* MinIO storage */}
+      {/* Nextcloud storage */}
       {ctx ? (
-        <MinioStatusCard minio={ctx.minio} onTest={handleTestMinio} testing={testingMinio} />
+        <StorageStatusCard storage={ctx.storage} onTest={handleTestStorage} testing={testingStorage} />
       ) : null}
 
       {/* Endpoint management */}

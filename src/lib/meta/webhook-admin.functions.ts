@@ -27,12 +27,11 @@ export type WebhookAdminContext = {
   endpoints: WebhookEndpointRow[];
   verifyTokenEnv: string | null;
   appSecretEnv: string | null;
-  minio: {
+  storage: {
     configured: boolean;
     endpoint: string;
-    bucket: string;
-    region: string;
-    useSSL: boolean;
+    folder: string;
+    user: string;
     endpointReachable: boolean | null;
   };
 };
@@ -184,21 +183,20 @@ export const loadWebhookAdminContext = createServerFn({ method: "POST" })
       };
     });
 
-    const minioEndpoint = envValue("MINIO_ENDPOINT") ?? "";
-    const accessKey = envValue("MINIO_ACCESS_KEY");
-    const secretKey = envValue("MINIO_SECRET_KEY");
+    const storageEndpoint = envValue("NEXTCLOUD_URL") ?? "";
+    const storageUser = envValue("NEXTCLOUD_USER") ?? "";
+    const storagePassword = envValue("NEXTCLOUD_APP_PASSWORD");
 
     return {
       organizationId,
       endpoints: rows,
       verifyTokenEnv: envValue("META_WEBHOOK_VERIFY_TOKEN") ? "Configured" : null,
       appSecretEnv: envValue("META_APP_SECRET") ? "Configured" : null,
-      minio: {
-        configured: Boolean(minioEndpoint && accessKey && secretKey),
-        endpoint: minioEndpoint,
-        bucket: envValue("MINIO_BUCKET_NAME") ?? envValue("MINIO_BUCKET") ?? "az-bk-whatsapp",
-        region: envValue("MINIO_REGION") ?? "us-east-1",
-        useSSL: minioEndpoint.startsWith("https://") || envValue("MINIO_USE_SSL") === "true",
+      storage: {
+        configured: Boolean(storageEndpoint && storageUser && storagePassword),
+        endpoint: storageEndpoint,
+        folder: envValue("NEXTCLOUD_BASE_FOLDER") ?? "AzWA/media",
+        user: storageUser,
         endpointReachable: null,
       },
     } satisfies WebhookAdminContext;
@@ -418,28 +416,11 @@ export const reconcileMetaWebhook = createServerFn({ method: "POST" })
     return reconcileMetaAppWebhook(organizationId);
   });
 
-export const testMinioConnectivity = createServerFn({ method: "POST" })
+export const testStorageConnectivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: Record<string, never>) => input)
   .handler(async ({ context }) => {
     await requireOrganization(context as unknown as ServerContext, "webhooks.read");
-    const endpoint = envValue("MINIO_ENDPOINT");
-    if (!endpoint) return { ok: false as const, detail: "MINIO_ENDPOINT is not configured" };
-
-    try {
-      const response = await fetch(endpoint, {
-        method: "HEAD",
-        signal: AbortSignal.timeout(7_000),
-      });
-      const reachable = response.status > 0 && response.status < 500;
-      return {
-        ok: reachable,
-        detail: `HTTP ${response.status}${reachable ? " · endpoint reachable" : ""}`,
-      };
-    } catch (error) {
-      return {
-        ok: false as const,
-        detail: error instanceof Error ? error.message : "Connection failed",
-      };
-    }
+    const { checkNextcloudConnection } = await import("@/lib/storage/nextcloud.server");
+    return checkNextcloudConnection();
   });
