@@ -984,6 +984,43 @@ export type Database = {
           },
         ]
       }
+      contact_tags: {
+        Row: {
+          contact_id: string
+          created_at: string
+          id: string
+          tag_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          id?: string
+          tag_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_tags_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           assigned_team_id: string | null
@@ -1071,6 +1108,66 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_whatsapp_structure"
             referencedColumns: ["organization_id"]
+          },
+        ]
+      }
+      conversation_assignments: {
+        Row: {
+          assigned_by: string | null
+          assigned_user_id: string | null
+          conversation_id: string
+          created_at: string
+          id: string
+          organization_id: string
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_by?: string | null
+          assigned_user_id?: string | null
+          conversation_id: string
+          created_at?: string
+          id?: string
+          organization_id: string
+          reason?: string | null
+        }
+        Update: {
+          assigned_by?: string | null
+          assigned_user_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_assignments_conversation_fk"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "conversation_assignments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_assignments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "v_whatsapp_structure"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "conversation_assignments_user_fk"
+            columns: ["organization_id", "assigned_user_id"]
+            isOneToOne: false
+            referencedRelation: "organization_members"
+            referencedColumns: ["organization_id", "user_id"]
           },
         ]
       }
@@ -2701,6 +2798,123 @@ export type Database = {
         }
         Relationships: []
       }
+      outgoing_webhook_deliveries: {
+        Row: {
+          attempt: number
+          created_at: string
+          delivered_at: string | null
+          event_type: string
+          http_status: number | null
+          id: string
+          organization_id: string
+          outgoing_webhook_id: string
+          payload: NonNullable<Json>
+          response_excerpt: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number
+          created_at?: string
+          delivered_at?: string | null
+          event_type: string
+          http_status?: number | null
+          id?: string
+          organization_id: string
+          outgoing_webhook_id: string
+          payload?: NonNullable<Json>
+          response_excerpt?: string | null
+          status?: string
+        }
+        Update: {
+          attempt?: number
+          created_at?: string
+          delivered_at?: string | null
+          event_type?: string
+          http_status?: number | null
+          id?: string
+          organization_id?: string
+          outgoing_webhook_id?: string
+          payload?: NonNullable<Json>
+          response_excerpt?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outgoing_webhook_deliveries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outgoing_webhook_deliveries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "v_whatsapp_structure"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "outgoing_webhook_deliveries_webhook_fk"
+            columns: ["outgoing_webhook_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "outgoing_webhooks"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      outgoing_webhooks: {
+        Row: {
+          created_at: string
+          events: string[]
+          id: string
+          is_enabled: boolean
+          name: string
+          organization_id: string
+          secret_reference: string | null
+          target_url: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          events?: string[]
+          id?: string
+          is_enabled?: boolean
+          name?: string
+          organization_id: string
+          secret_reference?: string | null
+          target_url: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          events?: string[]
+          id?: string
+          is_enabled?: boolean
+          name?: string
+          organization_id?: string
+          secret_reference?: string | null
+          target_url?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outgoing_webhooks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outgoing_webhooks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "v_whatsapp_structure"
+            referencedColumns: ["organization_id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           code: string
@@ -2869,6 +3083,46 @@ export type Database = {
           },
         ]
       }
+      tags: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tags_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tags_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "v_whatsapp_structure"
+            referencedColumns: ["organization_id"]
+          },
+        ]
+      }
       team_members: {
         Row: {
           created_at: string
@@ -3005,6 +3259,56 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_whatsapp_structure"
             referencedColumns: ["organization_id"]
+          },
+        ]
+      }
+      template_versions: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string
+          snapshot: NonNullable<Json>
+          template_id: string
+          version_no: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id: string
+          snapshot?: NonNullable<Json>
+          template_id: string
+          version_no?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string
+          snapshot?: NonNullable<Json>
+          template_id?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "template_versions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "template_versions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "v_whatsapp_structure"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "template_versions_template_fk"
+            columns: ["template_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "templates"
+            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
