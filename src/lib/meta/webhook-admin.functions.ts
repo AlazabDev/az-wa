@@ -25,14 +25,11 @@ export type WebhookEndpointRow = {
 export type WebhookAdminContext = {
   organizationId: string;
   endpoints: WebhookEndpointRow[];
-  verifyTokenEnv: string | null;
-  appSecretEnv: string | null;
-  minio: {
+  storage: {
     configured: boolean;
     endpoint: string;
-    bucket: string;
-    region: string;
-    useSSL: boolean;
+    folder: string;
+    user: string;
     endpointReachable: boolean | null;
   };
 };
@@ -56,13 +53,8 @@ function fingerprint(secret: string | null | undefined): string | null {
   return createHash("sha256").update(secret).digest("hex").slice(0, 12);
 }
 
-function envValue(name: string): string | undefined {
-  const value = Reflect.get(process.env, name) as string | undefined;
-  return value?.trim() || undefined;
-}
-
 async function requireOrganization(context: ServerContext, permission: string): Promise<string> {
-  const { data: membership, error } = await context.supabase
+  const { data: membership, error } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
     .from("organization_members")
     .select("organization_id")
     .eq("user_id", context.userId)
@@ -184,21 +176,25 @@ export const loadWebhookAdminContext = createServerFn({ method: "POST" })
       };
     });
 
-    const minioEndpoint = envValue("MINIO_ENDPOINT") ?? "";
-    const accessKey = envValue("MINIO_ACCESS_KEY");
-    const secretKey = envValue("MINIO_SECRET_KEY");
+    const { getSettings } = await import("@/lib/config.server");
+    const storageSettings = await getSettings([
+      "NEXTCLOUD_URL",
+      "NEXTCLOUD_USER",
+      "NEXTCLOUD_APP_PASSWORD",
+      "NEXTCLOUD_BASE_FOLDER",
+    ] as const);
+    const storageEndpoint = storageSettings.NEXTCLOUD_URL ?? "";
+    const storageUser = storageSettings.NEXTCLOUD_USER ?? "";
+    const storagePassword = storageSettings.NEXTCLOUD_APP_PASSWORD;
 
     return {
       organizationId,
       endpoints: rows,
-      verifyTokenEnv: envValue("META_WEBHOOK_VERIFY_TOKEN") ? "Configured" : null,
-      appSecretEnv: envValue("META_APP_SECRET") ? "Configured" : null,
-      minio: {
-        configured: Boolean(minioEndpoint && accessKey && secretKey),
-        endpoint: minioEndpoint,
-        bucket: envValue("MINIO_BUCKET_NAME") ?? envValue("MINIO_BUCKET") ?? "az-bk-whatsapp",
-        region: envValue("MINIO_REGION") ?? "us-east-1",
-        useSSL: minioEndpoint.startsWith("https://") || envValue("MINIO_USE_SSL") === "true",
+      storage: {
+        configured: Boolean(storageEndpoint && storageUser && storagePassword),
+        endpoint: storageEndpoint,
+        folder: storageSettings.NEXTCLOUD_BASE_FOLDER ?? "AzWA/media",
+        user: storageUser,
         endpointReachable: null,
       },
     } satisfies WebhookAdminContext;
@@ -418,28 +414,11 @@ export const reconcileMetaWebhook = createServerFn({ method: "POST" })
     return reconcileMetaAppWebhook(organizationId);
   });
 
-export const testMinioConnectivity = createServerFn({ method: "POST" })
+export const testStorageConnectivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: Record<string, never>) => input)
   .handler(async ({ context }) => {
     await requireOrganization(context as unknown as ServerContext, "webhooks.read");
-    const endpoint = envValue("MINIO_ENDPOINT");
-    if (!endpoint) return { ok: false as const, detail: "MINIO_ENDPOINT is not configured" };
-
-    try {
-      const response = await fetch(endpoint, {
-        method: "HEAD",
-        signal: AbortSignal.timeout(7_000),
-      });
-      const reachable = response.status > 0 && response.status < 500;
-      return {
-        ok: reachable,
-        detail: `HTTP ${response.status}${reachable ? " · endpoint reachable" : ""}`,
-      };
-    } catch (error) {
-      return {
-        ok: false as const,
-        detail: error instanceof Error ? error.message : "Connection failed",
-      };
-    }
+    const { checkNextcloudConnection } = await import("@/lib/storage/nextcloud.server");
+    return checkNextcloudConnection();
   });

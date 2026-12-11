@@ -50,12 +50,15 @@ export VITE_ENABLE_LEGACY_UI=false VITE_ENABLE_PREVIEW_AUTH=false
 : "${VITE_SUPABASE_PUBLISHABLE_KEY:=${SUPABASE_PUBLISHABLE_KEY:-}}"
 export VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY
 
-required=(SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY AZWA_CRON_SECRET META_GRAPH_VERSION META_WEBHOOK_PUBLIC_URL MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY)
+# Local variables are ONLY what is needed to reach Supabase. Everything else is a Supabase runtime setting.
+required=(SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY)
 missing=()
 for name in "${required[@]}"; do [[ -n "${!name:-}" ]] || missing+=("$name"); done
 ((${#missing[@]}==0)) || { printf 'Missing required variables:\n' >&2; printf ' - %s\n' "${missing[@]}" >&2; exit 78; }
 [[ "$SUPABASE_URL" == "https://huohlaqhqsiamzcsglrg.supabase.co" ]] || fail "Unexpected production Supabase URL"
-[[ "$META_WEBHOOK_PUBLIC_URL" == "https://wa.alazab.com/webhooks/meta/whatsapp" ]] || fail "Unexpected META_WEBHOOK_PUBLIC_URL"
+
+log "Runtime settings present in Supabase"
+node scripts/check-runtime-settings.mjs
 
 log "Static production gates"
 node scripts/verify-toolchain.mjs

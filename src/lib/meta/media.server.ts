@@ -2,7 +2,7 @@
  * WhatsApp media handler — server only.
  *
  * Every inbound media item from every connected WhatsApp number is pulled from
- * Meta immediately, archived in the private MinIO bucket, and tracked in the
+ * Meta immediately, archived in Nextcloud (WebDAV), and tracked in the
  * media/media_download_attempts tables.
  *
  * Object layout:
@@ -15,15 +15,16 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
+import { newPublicToken, publicFileUrl } from "@/lib/storage/local.server";
 import {
-  LOCAL_PROVIDER,
-  MAX_LOCAL_MEDIA_BYTES,
-  newPublicToken,
-  publicFileUrl,
-  putLocalObject,
-} from "@/lib/storage/local.server";
+  MAX_NEXTCLOUD_MEDIA_BYTES,
+  NEXTCLOUD_PROVIDER,
+  nextcloudConfigured,
+  nextcloudFolderLabel,
+  putNextcloudObject,
+} from "@/lib/storage/nextcloud.server";
 
-import { GRAPH_BASE, resolveCredential } from "./graph.server";
+import { graphBase, resolveCredential } from "./graph.server";
 
 const MEDIA_QUEUE = "media-downloads";
 
@@ -201,7 +202,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   }
 
   // Resolve Meta's short-lived authenticated download URL.
-  const metaRes = await fetch(`${GRAPH_BASE}/${media.meta_media_id}`, {
+  const metaRes = await fetch(`${await graphBase()}/${media.meta_media_id}`, {
     headers: { Authorization: `Bearer ${cred.token}` },
   });
   const meta = (await metaRes.json().catch(() => null)) as {
@@ -217,7 +218,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
       metaRes.status,
     );
   }
-  if (typeof meta.file_size === "number" && meta.file_size > MAX_LOCAL_MEDIA_BYTES) {
+  if (typeof meta.file_size === "number" && meta.file_size > MAX_NEXTCLOUD_MEDIA_BYTES) {
     return fail("Media exceeds the 25 MiB limit", null);
   }
 
@@ -232,7 +233,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   if (
     binRes.headers.has("content-length") &&
     Number.isFinite(declaredLength) &&
-    declaredLength > MAX_LOCAL_MEDIA_BYTES
+    declaredLength > MAX_NEXTCLOUD_MEDIA_BYTES
   ) {
     await binRes.body.cancel();
     return fail("Media exceeds the 25 MiB limit", binRes.status);
@@ -254,11 +255,20 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   const contentLengthHeader = binRes.headers.get("content-length");
   const headerLength = contentLengthHeader ? Number(contentLengthHeader) : undefined;
 
+  if (!(await nextcloudConfigured())) {
+    await binRes.body.cancel();
+    return fail("Nextcloud storage is not configured", null);
+  }
+
   let stored: { key: string; size: number };
   try {
-    stored = await putLocalObject({ key: object.key, body: binRes.body as any });
+    stored = await putNextcloudObject({
+      key: object.key,
+      body: binRes.body as ReadableStream<Uint8Array>,
+      contentType: mime,
+    });
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "Local storage write failed", null);
+    return fail(error instanceof Error ? error.message : "Nextcloud storage write failed", null);
   }
   const contentLength = meta.file_size ?? stored.size ?? headerLength;
   const uploaded = { key: stored.key, status: 200 };
@@ -270,8 +280,8 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     .from("media")
     .update({
       download_status: "downloaded",
-      storage_provider: LOCAL_PROVIDER,
-      storage_bucket: "local",
+      storage_provider: NEXTCLOUD_PROVIDER,
+      storage_bucket: await nextcloudFolderLabel(),
       storage_path: stored.key,
       mime_type: mime ?? null,
       file_size: contentLength ?? 0,
@@ -283,7 +293,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
         archive_folder: object.folder,
         archive_extension: object.extension,
         public_token: publicToken,
-        public_url: publicFileUrl(publicToken),
+        public_url: await publicFileUrl(publicToken),
       },
     })
     .eq("id", media.id);

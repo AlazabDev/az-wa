@@ -229,7 +229,11 @@ test('all selected WhatsApp archive paths enforce a 25 MiB body cap', () => {
   assert.match(localStorage, /MAX_LOCAL_MEDIA_BYTES = 25 \* 1024 \* 1024/);
   assert.match(localStorage, /size > MAX_LOCAL_MEDIA_BYTES/);
   assert.match(localStorage, /fs\.unlink\(fullPath\)/);
-  assert.match(read('src/lib/meta/media.server.ts'), /MAX_LOCAL_MEDIA_BYTES/);
+  const nextcloudStorage = read('src/lib/storage/nextcloud.server.ts');
+  assert.match(nextcloudStorage, /MAX_NEXTCLOUD_MEDIA_BYTES = 25 \* 1024 \* 1024/);
+  assert.match(nextcloudStorage, /size > MAX_NEXTCLOUD_MEDIA_BYTES/);
+  assert.match(nextcloudStorage, /bytes\.byteLength > MAX_NEXTCLOUD_MEDIA_BYTES/);
+  assert.match(read('src/lib/meta/media.server.ts'), /MAX_NEXTCLOUD_MEDIA_BYTES/);
   assert.match(read('src/lib/meta/media.server.ts'), /hasOwnProperty\.call\(EXTENSIONS, mime\)/);
 });
 

@@ -82,7 +82,7 @@ export const listStoredFiles = createServerFn({ method: "POST" })
   .validator((input: ListInput) => input ?? {})
   .handler(async ({ data, context }): Promise<FilesResponse> => {
     const { organizationId, supabaseAdmin } = await authorize(context);
-    const { minioBucketName } = await import("@/lib/storage/minio.server");
+    const { nextcloudFolderLabel } = await import("@/lib/storage/nextcloud.server");
 
     const pageSize = Math.min(200, Math.max(25, Math.trunc(data.pageSize ?? 100)));
     const page = Math.max(1, Math.trunc(data.page ?? 1));
@@ -208,7 +208,7 @@ export const listStoredFiles = createServerFn({ method: "POST" })
 
     let bucket = "";
     try {
-      bucket = minioBucketName();
+      bucket = await nextcloudFolderLabel();
     } catch {
       bucket = "not configured";
     }
@@ -224,13 +224,12 @@ export const listStoredFiles = createServerFn({ method: "POST" })
     };
   });
 
-/** Issues a short-lived presigned Milano/MinIO URL without exposing credentials. */
+/** Returns the permanent tokenised link for a stored file (Nextcloud or legacy local disk). */
 export const getStoredFileUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { mediaId: string }) => input)
   .handler(async ({ data, context }): Promise<{ url: string; expiresIn: number; isPublic: boolean }> => {
     const { organizationId, supabaseAdmin } = await authorize(context);
-    const { presignMinioGetUrl, publicMinioObjectUrl } = await import("@/lib/storage/minio.server");
 
     const { data: media, error } = await supabaseAdmin
       .from("media")
@@ -241,41 +240,27 @@ export const getStoredFileUrl = createServerFn({ method: "POST" })
       .eq("organization_id", organizationId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (media?.storage_provider === "local" && media.storage_path) {
-      const meta = (media.metadata ?? {}) as Record<string, unknown>;
-      let token = typeof meta["public_token"] === "string" ? (meta["public_token"] as string) : "";
-      const { newPublicToken, publicFileUrl } = await import("@/lib/storage/local.server");
-      if (!token) {
-        token = newPublicToken();
-        await supabaseAdmin
-          .from("media")
-          .update({ metadata: { ...meta, public_token: token, public_url: publicFileUrl(token) } })
-          .eq("id", media.id);
-      }
-      return { url: publicFileUrl(token), expiresIn: 0, isPublic: true };
-    }
-    if (!media?.storage_path || media.storage_provider !== "minio") {
+    if (
+      !media?.storage_path ||
+      (media.storage_provider !== "nextcloud" && media.storage_provider !== "local")
+    ) {
       throw new Error("This file is not stored yet");
     }
 
-    const publicUrl = publicMinioObjectUrl({
-      key: media.storage_path,
-      ...(media.storage_bucket ? { bucket: media.storage_bucket } : {}),
-    });
-    if (publicUrl) return { url: publicUrl, expiresIn: 0, isPublic: true };
-
-    // Keep private buckets usable without changing their access policy.
-    const expiresIn = 900;
-    const url = presignMinioGetUrl({
-      key: media.storage_path,
-      expiresIn,
-      ...(media.storage_bucket ? { bucket: media.storage_bucket } : {}),
-      ...(media.filename ? { downloadName: media.filename } : {}),
-    });
-    return { url, expiresIn, isPublic: false };
+    const meta = (media.metadata ?? {}) as Record<string, unknown>;
+    let token = typeof meta["public_token"] === "string" ? (meta["public_token"] as string) : "";
+    const { newPublicToken, publicFileUrl } = await import("@/lib/storage/local.server");
+    if (!token) {
+      token = newPublicToken();
+      await supabaseAdmin
+        .from("media")
+        .update({ metadata: { ...meta, public_token: token, public_url: await publicFileUrl(token) } })
+        .eq("id", media.id);
+    }
+    return { url: await publicFileUrl(token), expiresIn: 0, isPublic: true };
   });
 
-/** Retries Meta -> Milano archival for one failed or pending media row. */
+/** Retries Meta -> Nextcloud archival for one failed or pending media row. */
 export const retryStoredFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { mediaId: string }) => input)

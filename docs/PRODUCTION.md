@@ -34,15 +34,12 @@ SUPABASE_URL=https://pmhuylckjwrongxlrgrx.supabase.co
 SUPABASE_PUBLISHABLE_KEY=***REDACTED***
 SUPABASE_SERVICE_ROLE_KEY=***REDACTED***
 
-META_GRAPH_VERSION=v26.0
-META_WEBHOOK_PUBLIC_URL=https://wa.alazab.com/webhooks/meta/whatsapp
-AZWA_CRON_SECRET=***REDACTED***
-AZWA_CRON_SECRET_PREVIOUS=***REDACTED***
-
 VITE_ENABLE_LEGACY_UI=false
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY`, cron secrets and Meta secrets are server-side values. Never prefix them with `VITE_`.
+These are the only local variables. `SUPABASE_SERVICE_ROLE_KEY` is a server-side value: never prefix it with `VITE_`.
+
+Everything else (Nextcloud storage, cron secrets, Graph version, public URLs) is a **Supabase runtime setting**, not a local variable — see [RUNTIME_SETTINGS.md](RUNTIME_SETTINGS.md).
 
 Meta credentials should normally be configured from **AzWA → Meta App** and stored through the backend credential RPC/Vault path. The browser never receives the secret values.
 

@@ -41,7 +41,7 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<DiagnosticSummary> => {
     // 1. التحقق من صلاحية المستخدم ودوره الإداري
-    const { data: membership } = await context.supabase
+    const { data: membership } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -65,8 +65,9 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveCredential } = await import("@/lib/meta/graph.server");
-    const { putLocalObject, newPublicToken, publicFileUrl, LOCAL_PROVIDER } =
-      await import("@/lib/storage/local.server");
+    const { newPublicToken, publicFileUrl } = await import("@/lib/storage/local.server");
+    const { putNextcloudObject, NEXTCLOUD_PROVIDER, nextcloudFolderLabel } =
+      await import("@/lib/storage/nextcloud.server");
 
     // 2. جلب الأرقام المستهدفة
     let query = supabaseAdmin
@@ -232,15 +233,16 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
         const storageKey = `${year}/${month}/img/diag-${createdMediaId}.png`;
         const imageBuffer = Buffer.from(TEST_PNG_BASE64, "base64");
 
-        // حفظ الصورة فعلياً على القرص المحلي في storage/media
-        const stored = await putLocalObject({
+        // Store the test image in Nextcloud — the same path production media takes.
+        const stored = await putNextcloudObject({
           key: storageKey,
           body: imageBuffer,
+          contentType: "image/png",
         });
 
         // توليد التوكن والرابط العام
         const publicToken = newPublicToken();
-        generatedPublicUrl = publicFileUrl(publicToken);
+        generatedPublicUrl = await publicFileUrl(publicToken);
 
         // تحديث سجل الوسائط
         const metaObj = {
@@ -253,7 +255,8 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
         const { error: updateError } = await supabaseAdmin
           .from("media")
           .update({
-            storage_provider: LOCAL_PROVIDER,
+            storage_provider: NEXTCLOUD_PROVIDER,
+            storage_bucket: await nextcloudFolderLabel(),
             storage_path: stored.key,
             download_status: "downloaded",
             mime_type: "image/png",
@@ -268,15 +271,15 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
         }
 
         steps.push({
-          name: "Local Storage & Public URL",
+          name: "Nextcloud Storage & Public URL",
           status: "success",
-          details: `Stored locally (${stored.size} bytes) -> Token generated`,
+          details: `Stored in Nextcloud (${stored.size} bytes) -> Token generated`,
           durationMs: Date.now() - t3,
         });
       } catch (err: any) {
         allOk = false;
         steps.push({
-          name: "Local Storage & Public URL",
+          name: "Nextcloud Storage & Public URL",
           status: "failed",
           details: err?.message || "Storage write error",
           durationMs: Date.now() - t3,

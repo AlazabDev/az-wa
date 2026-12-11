@@ -41,15 +41,12 @@ keys=(
   NODE_ENV HOST PORT
   SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY
   VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY
-  AZWA_CRON_SECRET AZWA_CRON_SECRET_PREVIOUS
-  META_GRAPH_VERSION META_WEBHOOK_PUBLIC_URL META_APP_ID META_SYSTEM_USER_TOKEN
-  MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET_NAME MINIO_BUCKET MINIO_REGION
   SUPABASE_DB_URL DATABASE_URL
 )
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
-printf '# AzWA production environment — generated from existing server state\n' > "$tmp"
+printf '# AzWA production environment — Supabase bootstrap only.\n# All other configuration lives in Supabase (docs/RUNTIME_SETTINGS.md).\n' > "$tmp"
 printf 'NODE_ENV=production\nHOST=127.0.0.1\nPORT=8085\n' >> "$tmp"
 for key in "${keys[@]}"; do
   case "$key" in NODE_ENV|HOST|PORT) continue ;; esac
@@ -63,10 +60,6 @@ fi
 if ! grep -q '^VITE_SUPABASE_PUBLISHABLE_KEY=' "$tmp"; then
   line="$(grep '^SUPABASE_PUBLISHABLE_KEY=' "$tmp" | tail -n1 || true)"; [[ -n "$line" ]] && printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "${line#*=}" >> "$tmp"
 fi
-grep -q '^META_GRAPH_VERSION=' "$tmp" || printf 'META_GRAPH_VERSION=v24.0\n' >> "$tmp"
-grep -q '^META_WEBHOOK_PUBLIC_URL=' "$tmp" || printf 'META_WEBHOOK_PUBLIC_URL=https://wa.alazab.com/webhooks/meta/whatsapp\n' >> "$tmp"
-grep -q '^MINIO_BUCKET_NAME=' "$tmp" || printf 'MINIO_BUCKET_NAME=az-bk-whatsapp\n' >> "$tmp"
-grep -q '^MINIO_REGION=' "$tmp" || printf 'MINIO_REGION=us-east-1\n' >> "$tmp"
 
 install -m 600 "$tmp" "$TARGET"
 

@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/files")({
       { title: "إدارة الملفات — AzWA" },
       {
         name: "description",
-        content: "إدارة ملفات WhatsApp المؤرشفة لجميع الأرقام على Milano MinIO.",
+        content: "إدارة ملفات WhatsApp المؤرشفة لجميع الأرقام على Nextcloud.",
       },
     ],
   }),
@@ -197,7 +197,7 @@ function FilesPage() {
       anchor.click();
       anchor.remove();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر تحميل الملف من Milano");
+      toast.error(error instanceof Error ? error.message : "تعذر تحميل الملف من Nextcloud");
     } finally {
       setDownloadingId(null);
     }
@@ -212,7 +212,7 @@ function FilesPage() {
       } else if (result.status === "skipped") {
         toast.info("الملف محفوظ بالفعل");
       } else {
-        toast.success("تم حفظ الملف على Milano");
+        toast.success("تم حفظ الملف على Nextcloud");
       }
       await query.refetch();
     } catch (error) {
@@ -253,7 +253,7 @@ function FilesPage() {
     <div dir="rtl">
       <PageHeader
         title="إدارة الملفات"
-        description="أرشيف مركزي لجميع ملفات WhatsApp الواردة من كل الأرقام، محفوظ بشكل خاص على Milano MinIO."
+        description="أرشيف مركزي لجميع ملفات WhatsApp الواردة من كل الأرقام، محفوظ بشكل خاص على Nextcloud."
         actions={
           <Button
             variant="outline"
@@ -269,7 +269,7 @@ function FilesPage() {
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <Metric label="إجمالي الملفات" value={totals.all.toLocaleString("ar-EG")} icon={Files} />
         <Metric
-          label="المحفوظة على Milano"
+          label="المحفوظة على Nextcloud"
           value={totals.stored.toLocaleString("ar-EG")}
           icon={CheckCircle2}
         />
@@ -286,7 +286,7 @@ function FilesPage() {
         <Metric
           label="إجمالي الحجم"
           value={formatBytes(totals.bytes)}
-          hint={data?.bucket ? `Bucket: ${data.bucket}` : "Milano MinIO"}
+          hint={data?.bucket ? `Nextcloud: ${data.bucket}` : "Nextcloud"}
           icon={HardDrive}
         />
       </div>
@@ -375,7 +375,7 @@ function FilesPage() {
           {query.isLoading ? (
             <div className="flex min-h-52 items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
-              جارٍ تحميل أرشيف Milano…
+              جارٍ تحميل أرشيف Nextcloud…
             </div>
           ) : query.isError ? (
             <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -456,9 +456,11 @@ function FilesPage() {
                         </td>
                         <td className="max-w-[260px] px-3 py-3">
                           <div className="text-xs font-medium">
-                            {file.storageProvider === "minio"
-                              ? "Milano"
-                              : (file.storageProvider ?? "—")}
+                            {file.storageProvider === "nextcloud"
+                              ? "Nextcloud"
+                              : file.storageProvider === "local"
+                                ? "Local disk (legacy)"
+                                : (file.storageProvider ?? "—")}
                           </div>
                           <div
                             className="mt-1 truncate font-mono text-[10px] text-muted-foreground"

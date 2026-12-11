@@ -19,7 +19,7 @@ export const analyzeMetaSyncIssue = createServerFn({ method: "POST" })
     return { numberId: input.numberId || null, log: log.slice(0, 20_000) };
   })
   .handler(async ({ data, context }): Promise<SyncDiagnosisResult> => {
-    const { data: membership } = await context.supabase
+    const { data: membership } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -87,8 +87,8 @@ export const analyzeMetaSyncIssue = createServerFn({ method: "POST" })
 
     const input = `## Affected WABA / number context\n${contextBlock}\n\n## Recent recorded API errors\n${JSON.stringify(recentErrors, null, 2)}\n\n## Admin input (logs / description)\n${data.log}`;
 
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false, error: "AI is not configured (missing LOVABLE_API_KEY)." };
+    const apiKey = await (await import("@/lib/config.server")).getSetting("LOVABLE_API_KEY");
+    if (!apiKey) return { ok: false, error: "AI is not configured (missing LOVABLE_API_KEY setting in Supabase)." };
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",

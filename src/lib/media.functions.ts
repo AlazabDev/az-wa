@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { presignMinioGetUrl } from "@/lib/storage/minio.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Tables, Database } from "@/integrations/supabase/types";
 
@@ -113,48 +112,19 @@ export const getMediaItems = createServerFn({ method: "POST" })
       (data ?? []).map(async (item) => {
         let signedUrl: string | null = null;
 
-        if (item.storage_provider === "local" && item.storage_path) {
-          const meta = (item.metadata ?? {}) as Record<string, unknown>;
-
-          const publicUrl =
-            typeof meta["public_url"] === "string"
-              ? meta["public_url"]
-              : null;
-
-          const publicToken =
-            typeof meta["public_token"] === "string"
-              ? meta["public_token"]
-              : null;
-
-        if (publicUrl) {
-          signedUrl = publicUrl;
-           } else if (publicToken) {
-          signedUrl = `/api/public/files/${encodeURIComponent(publicToken)}`;
-}
-
-        } else if (
-          item.storage_provider === "minio" &&
+        if (
+          (item.storage_provider === "local" || item.storage_provider === "nextcloud") &&
           item.storage_path
         ) {
-          const minioOptions: {
-            key: string;
-            expiresIn: number;
-            bucket?: string;
-            downloadName?: string;
-          } = {
-            key: item.storage_path,
-            expiresIn: 60 * 60,
-          };
+          const meta = (item.metadata ?? {}) as Record<string, unknown>;
+          const publicUrl = typeof meta["public_url"] === "string" ? meta["public_url"] : null;
+          const publicToken = typeof meta["public_token"] === "string" ? meta["public_token"] : null;
 
-          if (item.storage_bucket) {
-            minioOptions.bucket = item.storage_bucket;
+          if (publicUrl) {
+            signedUrl = publicUrl;
+          } else if (publicToken) {
+            signedUrl = `/api/public/files/${encodeURIComponent(publicToken)}`;
           }
-
-          if (item.filename) {
-            minioOptions.downloadName = item.filename;
-          }
-
-          signedUrl = await presignMinioGetUrl(minioOptions);
         }
 
         const conversation =
