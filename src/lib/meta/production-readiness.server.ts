@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { inspectMetaAppWebhook } from "./app-webhook.server";
 import { validatePortfolioCredential } from "./connectivity.server";
-import { GRAPH_VERSION } from "./graph.server";
+import { graphVersion } from "./graph.server";
 import { META_INVENTORY_BASELINE } from "./inventory-baseline";
 import type { MetaProductionReadiness, ReadinessCheck } from "./production-readiness.types";
 
@@ -193,13 +193,14 @@ export async function buildMetaProductionReadiness(
     liveWebhookDetail = cause instanceof Error ? cause.message : "Live webhook inspection failed";
   }
 
+  const runtimeGraphVersion = await graphVersion();
   const checks: ReadinessCheck[] = [
     {
       key: "graph-version",
       label: "Meta Graph API",
-      ok: GRAPH_VERSION === META_INVENTORY_BASELINE.graphVersion,
+      ok: runtimeGraphVersion === META_INVENTORY_BASELINE.graphVersion,
       severity: "critical",
-      detail: `Runtime ${GRAPH_VERSION}; audited baseline ${META_INVENTORY_BASELINE.graphVersion}`,
+      detail: `Runtime ${runtimeGraphVersion}; audited baseline ${META_INVENTORY_BASELINE.graphVersion}`,
     },
     {
       key: "meta-app",

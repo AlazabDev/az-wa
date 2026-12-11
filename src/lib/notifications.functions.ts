@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const getNotificationIntegrations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -39,7 +39,7 @@ export const createNotificationIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { name: string; senderNumberId: string; recipientNumbers: string[] }) => input)
   .handler(async ({ data, context }) => {
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -70,7 +70,7 @@ export const deleteNotificationIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)

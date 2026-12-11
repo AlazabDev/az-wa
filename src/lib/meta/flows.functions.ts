@@ -23,7 +23,7 @@ function validateCategories(categories: string[]) {
 }
 
 async function requireWabaManage(context: any, wabaId: string) {
-  const { data: waba, error } = await context.supabase
+  const { data: waba, error } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
     .from("wabas")
     .select("id,organization_id")
     .eq("id", wabaId)

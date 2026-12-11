@@ -18,7 +18,7 @@ export const completeEmbeddedSignup = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
-    const { data: memberships, error: memberError } = await context.supabase
+    const { data: memberships, error: memberError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -33,14 +33,18 @@ export const completeEmbeddedSignup = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: app } = await supabaseAdmin.from("meta_apps")
-      .select("meta_app_id").eq("organization_id", orgId).eq("status", "active")
+      .select("id, meta_app_id").eq("organization_id", orgId).eq("status", "active")
       .limit(1).maybeSingle();
     const appId = app?.meta_app_id;
-    const appSecret = process.env["META_APP_SECRET"];
-    if (!appId || !appSecret) throw new Error("Meta app or META_APP_SECRET is not configured");
+    // The App Secret lives in Supabase Vault (the credential behind the webhook endpoint).
+    const { supabaseRuntimeAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: secretRows } = await supabaseRuntimeAdmin.rpc("backend_list_webhook_secrets");
+    const appSecret = ((secretRows ?? []) as Array<{ meta_app_id: string | null; app_secret: string | null }>)
+      .find((row) => row.meta_app_id === app?.id && row.app_secret)?.app_secret;
+    if (!appId || !appSecret) throw new Error("Meta app or its App Secret (Vault) is not configured");
 
-    const { GRAPH_BASE } = await import("./graph.server");
-    const endpoint = new URL(`${GRAPH_BASE}/oauth/access_token`);
+    const { graphBase } = await import("./graph.server");
+    const endpoint = new URL(`${await graphBase()}/oauth/access_token`);
     endpoint.searchParams.set("client_id", appId);
     endpoint.searchParams.set("client_secret", appSecret);
     endpoint.searchParams.set("code", data.code);

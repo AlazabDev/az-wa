@@ -836,34 +836,6 @@ function WebhooksPage() {
               {META_WEBHOOK_INTERNAL_PATH}
             </dd>
           </div>
-          <div>
-            <dt className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Env fallback — verify token
-            </dt>
-            <dd className="mt-1 text-xs">
-              {ctx?.verifyTokenEnv ? (
-                <span className="text-emerald-600">{ctx.verifyTokenEnv}</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Not set — using Vault credentials only
-                </span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Env fallback — app secret
-            </dt>
-            <dd className="mt-1 text-xs">
-              {ctx?.appSecretEnv ? (
-                <span className="text-emerald-600">{ctx.appSecretEnv}</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Not set — using Vault credentials only
-                </span>
-              )}
-            </dd>
-          </div>
         </div>
         <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           <strong>How signature validation works:</strong> Every incoming POST from Meta is verified

@@ -25,8 +25,6 @@ export type WebhookEndpointRow = {
 export type WebhookAdminContext = {
   organizationId: string;
   endpoints: WebhookEndpointRow[];
-  verifyTokenEnv: string | null;
-  appSecretEnv: string | null;
   storage: {
     configured: boolean;
     endpoint: string;
@@ -55,13 +53,8 @@ function fingerprint(secret: string | null | undefined): string | null {
   return createHash("sha256").update(secret).digest("hex").slice(0, 12);
 }
 
-function envValue(name: string): string | undefined {
-  const value = Reflect.get(process.env, name) as string | undefined;
-  return value?.trim() || undefined;
-}
-
 async function requireOrganization(context: ServerContext, permission: string): Promise<string> {
-  const { data: membership, error } = await context.supabase
+  const { data: membership, error } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
     .from("organization_members")
     .select("organization_id")
     .eq("user_id", context.userId)
@@ -183,19 +176,24 @@ export const loadWebhookAdminContext = createServerFn({ method: "POST" })
       };
     });
 
-    const storageEndpoint = envValue("NEXTCLOUD_URL") ?? "";
-    const storageUser = envValue("NEXTCLOUD_USER") ?? "";
-    const storagePassword = envValue("NEXTCLOUD_APP_PASSWORD");
+    const { getSettings } = await import("@/lib/config.server");
+    const storageSettings = await getSettings([
+      "NEXTCLOUD_URL",
+      "NEXTCLOUD_USER",
+      "NEXTCLOUD_APP_PASSWORD",
+      "NEXTCLOUD_BASE_FOLDER",
+    ] as const);
+    const storageEndpoint = storageSettings.NEXTCLOUD_URL ?? "";
+    const storageUser = storageSettings.NEXTCLOUD_USER ?? "";
+    const storagePassword = storageSettings.NEXTCLOUD_APP_PASSWORD;
 
     return {
       organizationId,
       endpoints: rows,
-      verifyTokenEnv: envValue("META_WEBHOOK_VERIFY_TOKEN") ? "Configured" : null,
-      appSecretEnv: envValue("META_APP_SECRET") ? "Configured" : null,
       storage: {
         configured: Boolean(storageEndpoint && storageUser && storagePassword),
         endpoint: storageEndpoint,
-        folder: envValue("NEXTCLOUD_BASE_FOLDER") ?? "AzWA/media",
+        folder: storageSettings.NEXTCLOUD_BASE_FOLDER ?? "AzWA/media",
         user: storageUser,
         endpointReachable: null,
       },

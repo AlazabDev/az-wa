@@ -16,7 +16,7 @@ export const syncBusinessPortfolio = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { portfolioId: string }) => input)
   .handler(async ({ data, context }) => {
-    const { data: portfolio, error: portfolioError } = await context.supabase
+    const { data: portfolio, error: portfolioError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("business_portfolios")
       .select("id, organization_id")
       .eq("id", data.portfolioId)
@@ -38,7 +38,7 @@ export const testWhatsappNumber = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { numberId: string }) => input)
   .handler(async ({ data, context }) => {
-    const { data: number, error: numberError } = await context.supabase
+    const { data: number, error: numberError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("whatsapp_numbers")
       .select("id, organization_id")
       .eq("id", data.numberId)
@@ -59,7 +59,7 @@ export const getMetaAppConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: Record<string, never>) => input)
   .handler(async ({ context }) => {
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -122,7 +122,9 @@ export const getMetaAppConfig = createServerFn({ method: "POST" })
       namespace: app?.namespace ?? "",
       status: app?.status ?? "unconfigured",
       webhookUrl:
-        endpoint?.url ?? process.env["META_WEBHOOK_PUBLIC_URL"] ?? META_WEBHOOK_CALLBACK_URL,
+        endpoint?.url ??
+        (await (await import("@/lib/config.server")).getSetting("META_WEBHOOK_PUBLIC_URL")) ??
+        META_WEBHOOK_CALLBACK_URL,
       webhookStatus: endpoint?.status ?? "unconfigured",
       verificationStatus: endpoint?.verification_status ?? null,
       hasVerifyToken: Boolean(endpoint?.verify_token_credential_id),
@@ -139,7 +141,7 @@ export const saveMetaAppConfig = createServerFn({ method: "POST" })
     const appId = data.appId.trim();
     if (!appId) throw new Error("Meta App ID is required");
 
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)
@@ -302,7 +304,9 @@ export const saveMetaAppConfig = createServerFn({ method: "POST" })
     if (!systemTokenCredentialId)
       throw new Error("System User Token is required for initial setup");
 
-    const webhookUrl = process.env["META_WEBHOOK_PUBLIC_URL"] ?? META_WEBHOOK_CALLBACK_URL;
+    const webhookUrl =
+      (await (await import("@/lib/config.server")).getSetting("META_WEBHOOK_PUBLIC_URL")) ??
+      META_WEBHOOK_CALLBACK_URL;
     if (existingEndpoint) {
       const { error } = await supabaseAdmin
         .from("webhook_endpoints")

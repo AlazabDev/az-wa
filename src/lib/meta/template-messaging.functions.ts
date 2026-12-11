@@ -105,7 +105,7 @@ export const sendTemplateMessage = createServerFn({ method: "POST" })
     if (permissionError || !allowed)
       throw new Error("You are not allowed to send from this number");
 
-    const { data: number, error: numberError } = await context.supabase
+    const { data: number, error: numberError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("whatsapp_numbers")
       .select("id, organization_id, waba_id, is_enabled, status")
       .eq("id", data.numberId)
@@ -114,7 +114,7 @@ export const sendTemplateMessage = createServerFn({ method: "POST" })
     if (!number.is_enabled || number.status !== "active")
       throw new Error("WhatsApp number is not active");
 
-    const { data: template, error: templateError } = await context.supabase
+    const { data: template, error: templateError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("templates")
       .select("id, organization_id, waba_id, name, language, status")
       .eq("id", data.templateId)
