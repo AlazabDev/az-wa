@@ -8,7 +8,7 @@ export const syncBusinessPortfolioComplete = createServerFn({ method: "POST" })
     return { portfolioId: input.portfolioId };
   })
   .handler(async ({ data, context }) => {
-    const { data: portfolio, error: portfolioError } = await context.supabase
+    const { data: portfolio, error: portfolioError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("business_portfolios")
       .select("id, organization_id")
       .eq("id", data.portfolioId)

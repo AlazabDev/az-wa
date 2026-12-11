@@ -15,7 +15,7 @@ export const refreshNumberMetaData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { numberId: string }) => input)
   .handler(async ({ data, context }): Promise<RefreshNumberMetaDataResponse> => {
-    const { data: number, error: numberError } = await context.supabase
+    const { data: number, error: numberError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("whatsapp_numbers")
       .select("id, organization_id, meta_phone_number_id")
       .eq("id", data.numberId)
@@ -60,7 +60,7 @@ export const setNumberEnabled = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { numberId: string; enabled: boolean }) => input)
   .handler(async ({ data, context }): Promise<SetNumberEnabledResponse> => {
-    const { data: number, error: numberError } = await context.supabase
+    const { data: number, error: numberError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("whatsapp_numbers")
       .select("id, organization_id")
       .eq("id", data.numberId)

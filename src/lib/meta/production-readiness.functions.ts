@@ -6,7 +6,7 @@ export const getMetaProductionReadiness = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: Record<string, never>) => input)
   .handler(async ({ context }): Promise<MetaProductionReadiness> => {
-    const { data: membership, error: membershipError } = await context.supabase
+    const { data: membership, error: membershipError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)

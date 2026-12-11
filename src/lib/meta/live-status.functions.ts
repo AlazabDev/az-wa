@@ -5,7 +5,7 @@ export const syncMetaLiveStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: Record<string, never>) => input)
   .handler(async ({ context }) => {
-    const { data: membership, error } = await context.supabase
+    const { data: membership, error } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", context.userId)

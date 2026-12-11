@@ -46,7 +46,7 @@ export const uploadTemplateHeaderMedia = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    const { data: waba, error: wabaError } = await context.supabase
+    const { data: waba, error: wabaError } = await (await import("@/integrations/supabase/client.server")).supabaseRuntimeAdmin
       .from("wabas")
       .select("id, organization_id")
       .eq("id", data.wabaId)

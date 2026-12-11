@@ -15,34 +15,36 @@
  *   node scripts/migrate-local-to-nextcloud.mjs --apply --limit 5
  *   node scripts/migrate-local-to-nextcloud.mjs --apply
  *
- * Needs: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, NEXTCLOUD_URL, NEXTCLOUD_USER,
- *        NEXTCLOUD_APP_PASSWORD, optional NEXTCLOUD_BASE_FOLDER, LOCAL_STORAGE_DIR.
+ * Needs only SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY locally. The Nextcloud settings
+ * (NEXTCLOUD_URL, NEXTCLOUD_USER, NEXTCLOUD_APP_PASSWORD, optional NEXTCLOUD_BASE_FOLDER and
+ * LOCAL_STORAGE_DIR) are read from Supabase.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getRuntimeSettings, rest, supabaseConfigFromEnv } from "./lib/supabase-rest.mjs";
 
 const args = process.argv.slice(2);
 const APPLY = args.includes("--apply");
 const limitIndex = args.indexOf("--limit");
 const LIMIT = limitIndex >= 0 ? Math.max(1, Number(args[limitIndex + 1]) || 0) : Infinity;
 
-function env(name, required = true) {
-  const value = (process.env[name] ?? "").trim();
-  if (!value && required) {
-    console.error(`Missing required environment variable ${name}`);
+const SUPABASE = supabaseConfigFromEnv();
+const SETTINGS = await getRuntimeSettings(SUPABASE, [
+  "NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD", "NEXTCLOUD_BASE_FOLDER", "LOCAL_STORAGE_DIR",
+]);
+for (const name of ["NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD"]) {
+  if (!SETTINGS[name]) {
+    console.error(`Missing setting ${name} in Supabase (see docs/RUNTIME_SETTINGS.md)`);
     process.exit(78);
   }
-  return value;
 }
 
-const SUPABASE_URL = env("SUPABASE_URL").replace(/\/+$/, "");
-const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
-const NC_URL = new URL(env("NEXTCLOUD_URL"));
-const NC_USER = env("NEXTCLOUD_USER");
-const NC_PASS = env("NEXTCLOUD_APP_PASSWORD");
-const BASE_FOLDER = (env("NEXTCLOUD_BASE_FOLDER", false) || "AzWA/media").split("/").filter(Boolean);
-const STORAGE_ROOT = path.resolve(env("LOCAL_STORAGE_DIR", false) || "./storage/media");
+const NC_URL = new URL(SETTINGS.NEXTCLOUD_URL);
+const NC_USER = SETTINGS.NEXTCLOUD_USER;
+const NC_PASS = SETTINGS.NEXTCLOUD_APP_PASSWORD;
+const BASE_FOLDER = (SETTINGS.NEXTCLOUD_BASE_FOLDER || "AzWA/media").split("/").filter(Boolean);
+const STORAGE_ROOT = path.resolve(SETTINGS.LOCAL_STORAGE_DIR || "./storage/media");
 
 if (NC_URL.protocol !== "https:") {
   console.error("NEXTCLOUD_URL must use https");
@@ -88,22 +90,7 @@ function localPath(key) {
   return full;
 }
 
-async function supabase(pathAndQuery, init = {}) {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
-    ...init,
-    headers: {
-      apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    throw new Error(`Supabase HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
-  }
-  return response;
-}
+const supabase = (pathAndQuery, init) => rest(SUPABASE, pathAndQuery, init);
 
 async function migrateOne(row) {
   const keySegments = safeSegments(row.storage_path);
