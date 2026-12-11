@@ -125,7 +125,8 @@ export function ScopeSelector() {
               </span>
               {activeNumber ? (
                 <span className="truncate text-[11px] text-muted-foreground" dir="ltr">
-                  {activeNumber.display_phone_number || normalizeWhatsappPhone(activeNumber.display_phone_number)}
+                  {activeNumber.display_phone_number ||
+                    normalizeWhatsappPhone(activeNumber.display_phone_number)}
                 </span>
               ) : scope.kind === "all" ? (
                 <span className="text-[10px] text-muted-foreground">عرض شامل لجميع القنوات</span>
@@ -137,7 +138,9 @@ export function ScopeSelector() {
           <SelectItem value="all:">
             <div className="flex flex-col gap-0.5 py-1 text-right">
               <span className="font-semibold text-sm">كل الحسابات</span>
-              <span className="text-[11px] text-muted-foreground">عرض مجمع لكافة أرقام وقنوات واتساب</span>
+              <span className="text-[11px] text-muted-foreground">
+                عرض مجمع لكافة أرقام وقنوات واتساب
+              </span>
             </div>
           </SelectItem>
 
@@ -177,9 +180,6 @@ export function ScopeSelector() {
                 <SelectItem key={w.id} value={`waba:${w.id}`}>
                   <div className="flex flex-col gap-0.5 py-0.5 text-right">
                     <span className="font-medium text-sm">{w.name?.trim() || "حساب واتساب"}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground" dir="ltr">
-                      ID: {w.meta_waba_id}
-                    </span>
                   </div>
                 </SelectItem>
               ))}
@@ -195,9 +195,6 @@ export function ScopeSelector() {
                 <SelectItem key={p.id} value={`business:${p.id}`}>
                   <div className="flex flex-col gap-0.5 py-0.5 text-right">
                     <span className="font-medium text-sm">{p.name || "محفظة تجارية"}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground" dir="ltr">
-                      ID: {p.meta_business_id}
-                    </span>
                   </div>
                 </SelectItem>
               ))}
@@ -205,7 +202,9 @@ export function ScopeSelector() {
           )}
 
           {loaded && numbers.length === 0 && wabas.length === 0 && (
-            <div className="p-3 text-center text-xs text-muted-foreground">لا توجد حسابات متاحة</div>
+            <div className="p-3 text-center text-xs text-muted-foreground">
+              لا توجد حسابات متاحة
+            </div>
           )}
         </SelectContent>
       </Select>
@@ -220,7 +219,11 @@ export function ScopeSelector() {
           <RefreshCw className="size-4" />
         </button>
       )}
-      {failed && <span role="alert" className="sr-only">تعذر تحميل الحسابات</span>}
+      {failed && (
+        <span role="alert" className="sr-only">
+          تعذر تحميل الحسابات
+        </span>
+      )}
     </div>
   );
 }

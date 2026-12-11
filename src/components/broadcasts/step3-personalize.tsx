@@ -274,7 +274,6 @@ export function Step3Personalize({
           {mediaHeaderType === 'image' &&
             headerMediaError === null &&
             headerMediaUrl.trim() && (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={headerMediaUrl.trim()}
                 alt={t('personalize.headerPreviewAlt')}
