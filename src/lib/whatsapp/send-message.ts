@@ -432,9 +432,7 @@ export async function sendMessageToConversation(
           throw err;
         }
         lastError = err;
-        console.warn(
-          `[send-message] variant "${variant}" rejected by Meta, trying next…`
-        );
+        console.warn('[send-message] A recipient format was rejected; trying another format');
       }
     }
 
@@ -447,9 +445,7 @@ export async function sendMessageToConversation(
   }
 
   if (hasValidPhone && workingPhone !== sanitizedPhone) {
-    console.log(
-      `[send-message] Auto-corrected contact phone: ${sanitizedPhone} → ${workingPhone}`
-    );
+    console.log('[send-message] Corrected a stored contact number after Meta accepted an alternate format');
     await db
       .from('contacts')
       .update({ phone: workingPhone })

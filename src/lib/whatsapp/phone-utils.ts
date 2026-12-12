@@ -139,6 +139,16 @@ export function phoneVariants(sanitized: string): string[] {
   return [...seen]
 }
 
+/** True when a requested number matches a contact already saved in the account. */
+export function isSavedContactNumber(
+  phone: string,
+  savedContactNumbers: ReadonlySet<string>,
+): boolean {
+  const normalized = normalizePhone(phone);
+  if (!normalized || savedContactNumbers.size === 0) return false;
+  return phoneVariants(normalized).some((variant) => savedContactNumbers.has(variant));
+}
+
 /**
  * Returns true when the Meta API error indicates the recipient
  * phone number isn't in the allowed list (sandbox restriction).

@@ -118,6 +118,14 @@ export function sanitizeMagicplanProjectBody(operationId: string, value: unknown
   return result;
 }
 
+export function sanitizeMagicplanTeamBody(value: unknown): Dict {
+  const result = copyAllowedFields(value, ["name"], "team");
+  if (typeof result.name !== "string" || result.name.trim().length === 0) {
+    throw new Error("team.name must be a nonempty string");
+  }
+  return { name: result.name };
+}
+
 function pruneNulls(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(pruneNulls).filter((v) => v !== null && v !== undefined);
   if (isObject(value)) {
@@ -185,9 +193,11 @@ export async function callMagicplan(op: Operation, args: Dict): Promise<ToolResu
   const method = op.m.toUpperCase();
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return toolResult("Unsupported HTTP method", true);
 
-  const safeArgs = op.module.toLowerCase() === "projects" && method !== "GET" && args.body !== undefined
-    ? { ...args, body: sanitizeMagicplanProjectBody(op.id, args.body) }
-    : args;
+  const safeArgs = op.id === "post_teams"
+    ? { ...args, body: sanitizeMagicplanTeamBody(args.body) }
+    : op.module.toLowerCase() === "projects" && method !== "GET" && args.body !== undefined
+      ? { ...args, body: sanitizeMagicplanProjectBody(op.id, args.body) }
+      : args;
 
   if (Deno.env.get("DRY_RUN") === "true" && method !== "GET")
     return toolResult({ dry_run: true, method, url: url.toString(), body: safeArgs.body }, false);
