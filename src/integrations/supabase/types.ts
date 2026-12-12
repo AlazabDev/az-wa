@@ -4568,6 +4568,14 @@ export type Database = {
         Args: { p_error?: string; p_event_id: string; p_success: boolean }
         Returns: undefined
       }
+      backend_get_runtime_settings: {
+        Args: { p_keys: string[]; p_organization_id?: string }
+        Returns: {
+          is_secret: boolean
+          key: string
+          value: string
+        }[]
+      }
       backend_ingest_inbound_message: {
         Args: {
           p_contact_profile_name: string
@@ -4618,6 +4626,24 @@ export type Database = {
           credential_type: string
           token: string
         }[]
+      }
+      backend_runtime_setting_status: {
+        Args: { p_organization_id?: string }
+        Returns: {
+          is_secret: boolean
+          key: string
+          updated_at: string
+        }[]
+      }
+      backend_set_runtime_setting: {
+        Args: {
+          p_description?: string
+          p_is_secret?: boolean
+          p_key: string
+          p_organization_id?: string
+          p_value: string
+        }
+        Returns: undefined
       }
       backend_store_meta_credential: {
         Args: {
