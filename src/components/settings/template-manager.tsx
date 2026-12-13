@@ -886,7 +886,6 @@ export function TemplateManager() {
                     className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
                   />
                   {form.header_format === 'image' && form.header_media_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={form.header_media_url}
                       alt={t('headerSampleAlt')}

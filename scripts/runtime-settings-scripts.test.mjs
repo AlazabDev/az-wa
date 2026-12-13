@@ -9,6 +9,7 @@ import { after, before, describe, it } from "node:test";
 // Operational scripts against a fake PostgREST. Verifies behaviour AND that secret values never reach stdout/stderr.
 const SECRET_PASSWORD = "nc-app-PASSWORD-1234";
 const SECRET_CRON = "cron-SECRET-abcdef";
+const FAKE_META_TOKEN = "EAA" + "x".repeat(40);
 let server, base, received, statusRows;
 const tempDirs = [];
 
