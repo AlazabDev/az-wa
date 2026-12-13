@@ -5,16 +5,11 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-/** Graph API version, read from Supabase settings (META_GRAPH_VERSION); defaults to v26.0. */
-export async function graphVersion(): Promise<string> {
-  const { getSetting } = await import("@/lib/config.server");
-  const configured = ((await getSetting("META_GRAPH_VERSION")) ?? "v26.0").trim();
-  return /^v\d+\.\d+$/.test(configured) ? configured : "v26.0";
-}
-
-export async function graphBase(): Promise<string> {
-  return `https://graph.facebook.com/${await graphVersion()}`;
-}
+const configuredGraphVersion = (process.env["META_GRAPH_VERSION"] ?? "v26.0").trim();
+export const GRAPH_VERSION = /^v\d+\.\d+$/.test(configuredGraphVersion)
+  ? configuredGraphVersion
+  : "v26.0";
+export const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
 export type GraphResult<T> = {
   ok: boolean;
@@ -65,8 +60,8 @@ export async function resolveCredential(scope: {
     return { token: row.token, credentialId: row.credential_id, source: row.credential_type };
   }
 
-  // Tokens live in Supabase Vault only; there is deliberately no local-environment fallback.
-  return { token: null, credentialId: null, source: "none" };
+  const fallback = process.env["META_SYSTEM_USER_TOKEN"];
+  return { token: fallback ?? null, credentialId: null, source: fallback ? "env" : "none" };
 }
 
 async function logRequest(
@@ -106,7 +101,7 @@ export class MetaGraphClient {
     init: { method?: string; body?: unknown; query?: Record<string, string> } = {},
   ): Promise<GraphResult<T>> {
     const method = init.method ?? "GET";
-    const url = new URL(`${await graphBase()}/${path.replace(/^\//, "")}`);
+    const url = new URL(`${GRAPH_BASE}/${path.replace(/^\//, "")}`);
     for (const [k, v] of Object.entries(init.query ?? {})) url.searchParams.set(k, v);
 
     const started = Date.now();
@@ -166,7 +161,7 @@ export class MetaGraphClient {
     init: { method?: string; query?: Record<string, string> } = {},
   ): Promise<GraphResult<T>> {
     const method = init.method ?? "POST";
-    const url = new URL(`${await graphBase()}/${path.replace(/^\//, "")}`);
+    const url = new URL(`${GRAPH_BASE}/${path.replace(/^\//, "")}`);
     for (const [k, v] of Object.entries(init.query ?? {})) url.searchParams.set(k, v);
 
     const started = Date.now();
