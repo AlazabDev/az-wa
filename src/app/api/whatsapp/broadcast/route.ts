@@ -8,6 +8,7 @@ import {
   sanitizePhoneForMeta,
   isValidE164,
   phoneVariants,
+  isSavedContactNumber,
   isRecipientNotAllowedError,
 } from '@/lib/whatsapp/phone-utils'
 import {
@@ -116,11 +117,41 @@ export async function POST(request: Request) {
       )
     }
 
+    if (recipients.some((recipient) => !recipient || typeof recipient.phone !== 'string')) {
+      return NextResponse.json({ error: t('broadcast.invalidPhoneFormat') }, { status: 400 })
+    }
+
     if (!template_name) {
       return NextResponse.json(
         { error: t('broadcast.templateNameRequired') },
         { status: 400 }
       )
+    }
+
+    // Resolve every candidate against this account's saved contacts before
+    // any message can be sent. A lookup failure denies the whole operation.
+    const candidateNumbers = [...new Set(recipients.flatMap((recipient) => {
+      const normalized = sanitizePhoneForMeta(recipient.phone)
+      return isValidE164(normalized) ? phoneVariants(normalized) : []
+    }))]
+    const savedContactNumbers = new Set<string>()
+    for (let offset = 0; offset < candidateNumbers.length; offset += 200) {
+      const batch = candidateNumbers.slice(offset, offset + 200)
+      const { data: contacts, error: contactError } = await supabase
+        .from('contacts')
+        .select('phone_normalized')
+        .eq('account_id', accountId)
+        .in('phone_normalized', batch)
+
+      if (contactError) {
+        console.error('Broadcast contact authorization lookup failed:', contactError)
+        return NextResponse.json({ error: t('common.unknownError') }, { status: 500 })
+      }
+      for (const contact of contacts ?? []) {
+        if (typeof contact.phone_normalized === 'string') {
+          savedContactNumbers.add(contact.phone_normalized)
+        }
+      }
     }
 
     const { data: config, error: configError } = await supabase
@@ -180,6 +211,16 @@ export async function POST(request: Request) {
         continue
       }
 
+      if (!isSavedContactNumber(sanitized, savedContactNumbers)) {
+        results.push({
+          phone: recipient.phone,
+          status: 'failed',
+          error: 'Recipient must already be saved as a contact in this account.',
+        })
+        failedCount++
+        continue
+      }
+
       // Retry with phone variants on "not in allowed list" so numbers
       // that differ only in a trunk-prefix 0 still reach recipients.
       const variants = phoneVariants(sanitized)
@@ -221,10 +262,7 @@ export async function POST(request: Request) {
         })
         sentCount++
       } else {
-        console.error(
-          `Failed to send broadcast to ${recipient.phone}:`,
-          lastError
-        )
+        console.error('Failed to send a broadcast recipient:', lastError)
         results.push({
           phone: recipient.phone,
           status: 'failed',

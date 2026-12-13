@@ -29,6 +29,8 @@ const APPLY = args.includes("--apply");
 const limitIndex = args.indexOf("--limit");
 const LIMIT = limitIndex >= 0 ? Math.max(1, Number(args[limitIndex + 1]) || 0) : Infinity;
 
+
+
 const SUPABASE = supabaseConfigFromEnv();
 const SETTINGS = await getRuntimeSettings(SUPABASE, [
   "NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD", "NEXTCLOUD_BASE_FOLDER", "LOCAL_STORAGE_DIR",

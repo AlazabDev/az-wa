@@ -43,6 +43,7 @@ import {
 } from '@/lib/broadcast-status';
 import { isBroadcastDeliveryInFlight } from '@/lib/whatsapp/broadcast-delivery-lease';
 import { useTranslations } from 'next-intl';
+import { toBroadcastCsv } from '@/lib/broadcast-csv';
 
 interface StatCardProps {
   label: string;
@@ -125,15 +126,6 @@ const RECIPIENT_STATUSES: readonly RecipientStatus[] = [
   'replied',
   'failed',
 ];
-
-/**
- * CSV export helper — RFC 4180 quoting. Quote every field so
- * commas/newlines/quotes round-trip cleanly.
- */
-function toCsv(rows: string[][]): string {
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  return rows.map((r) => r.map(escape).join(',')).join('\n');
-}
 
 function downloadBlob(filename: string, content: string) {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -231,7 +223,7 @@ export default function BroadcastDetailPage() {
       r.read_at ?? '',
       r.error_message ?? '',
     ]);
-    const csv = toCsv([header, ...rows]);
+    const csv = toBroadcastCsv([header, ...rows]);
     const safeName = broadcast.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
     downloadBlob(`broadcast-${safeName}-${broadcastId.slice(0, 8)}.csv`, csv);
   }

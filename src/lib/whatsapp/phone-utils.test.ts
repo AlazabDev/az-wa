@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isRecipientNotAllowedError,
+  isSavedContactNumber,
   isValidE164,
   normalizePhone,
   parseInternationalPhone,
@@ -223,6 +224,14 @@ describe("phoneVariants", () => {
   it("returns just the original when the number is too short for any CC slice", () => {
     // 1-char input is shorter than all ccLen values; both loops skip.
     expect(phoneVariants("1")).toEqual(["1"]);
+  });
+});
+
+describe("isSavedContactNumber", () => {
+  it("allows only a number matching an existing contact, including a trunk variant", () => {
+    expect(isSavedContactNumber("+370 639 49836", new Set(["370063949836"]))).toBe(true);
+    expect(isSavedContactNumber("+14155550123", new Set(["14155550999"]))).toBe(false);
+    expect(isSavedContactNumber("+14155550123", new Set())).toBe(false);
   });
 });
 

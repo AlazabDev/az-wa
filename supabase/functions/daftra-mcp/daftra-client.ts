@@ -87,6 +87,21 @@ function buildUrl(op: Operation, args: Dict): URL {
 
 const WRITE_BODY_ALLOWLIST_OPERATION_IDS = new Set([
   "post_products_format",
+  "post_treasuries_format",
+  "put_treasuries_id_format",
+  "post_incomes_format",
+  "put_incomes_id_format",
+  "post_expenses_format",
+  "put_expenses_id_format",
+  "post_credit_charge",
+  "post_department",
+  "post_leave_application",
+  "put_leave_application_ID",
+  "post_employee_asset",
+  "post_attendance_log",
+  "post_designation",
+  "put_work_orders_id_format",
+  "post_le_workflow_type_entity_workflow_id",
   "post_purchase_debit_note",
   "put_suppliers_id_format",
   "put_purchase_orders_id_format",
@@ -223,7 +238,47 @@ function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unkn
   return value;
 }
 
-export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Dict {
+function sanitizeWorkflowCustomData(value: unknown): Dict {
+  if (!isObject(value)) throw new Error("Workflow custom data must be an object");
+  const entries = Object.entries(value);
+  if (entries.length > 100) throw new Error("Workflow custom data has too many fields");
+
+  const result = Object.create(null) as Dict;
+  for (const [field, fieldValue] of entries) {
+    if (
+      !/^[A-Za-z][A-Za-z0-9_-]{0,127}$/.test(field) ||
+      ["__proto__", "prototype", "constructor"].includes(field)
+    ) {
+      throw new Error(`Unsupported workflow custom field: ${field}`);
+    }
+    const safeValue =
+      fieldValue === null ||
+      typeof fieldValue === "string" ||
+      typeof fieldValue === "boolean" ||
+      (typeof fieldValue === "number" && Number.isFinite(fieldValue))
+        ? fieldValue
+        : Array.isArray(fieldValue) &&
+            fieldValue.length <= 100 &&
+            fieldValue.every(
+              (item) =>
+                item === null ||
+                typeof item === "string" ||
+                typeof item === "boolean" ||
+                (typeof item === "number" && Number.isFinite(item)),
+            )
+          ? fieldValue
+          : undefined;
+    if (safeValue === undefined) throw new Error(`Invalid workflow custom field value: ${field}`);
+    result[field] = safeValue;
+  }
+  return result;
+}
+
+export function sanitizeDaftraWriteBody(
+  operation: Operation,
+  body: unknown,
+  pathParams?: Dict,
+): Dict {
   if (!WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(operation.id)) {
     throw new Error("Operation does not use the selected write-body allowlist");
   }
@@ -252,6 +307,45 @@ export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Di
   const schema = jsonDefinition && isObject(jsonDefinition.schema) ? jsonDefinition.schema : null;
   if (!schema) throw new Error("No trusted Daftra body schema is registered for this operation");
 
+  if (operation.id === "post_le_workflow_type_entity_workflow_id") {
+    const rawWorkflowId = pathParams?.workflow_id ?? pathParams?.WORKFLOW_ID;
+    const workflowId = String(rawWorkflowId ?? "");
+    if (!/^[1-9]\d*$/.test(workflowId)) throw new Error("A valid workflow_id path parameter is required");
+
+    const customDataKey = `le_workflow-type-entity-${workflowId}_custom_data`;
+    const schemaProperties = isObject(schema.properties) ? schema.properties : {};
+    const placeholderKey = Object.keys(schemaProperties).find(
+      (field) => field.startsWith("le_workflow-type-entity-") && field.endsWith("_custom_data"),
+    );
+    const baseProperties: Dict = {};
+    for (const [field, fieldSchema] of Object.entries(schemaProperties)) {
+      if (field !== placeholderKey) baseProperties[field] = fieldSchema;
+    }
+
+    const baseBody = Object.create(null) as Dict;
+    let customData: unknown;
+    for (const [field, fieldValue] of Object.entries(body)) {
+      if (field.startsWith("le_workflow-type-entity-") && field.endsWith("_custom_data")) {
+        if (field !== customDataKey || customData !== undefined) {
+          throw new Error(`Unsupported workflow custom-data field: ${field}`);
+        }
+        customData = fieldValue;
+      } else {
+        baseBody[field] = fieldValue;
+      }
+    }
+
+    const sanitizedBase = sanitizeAgainstSchema(
+      baseBody,
+      { ...schema, properties: baseProperties },
+      operation.id,
+    );
+    if (!isObject(sanitizedBase)) throw new Error("Workflow write body must be an object");
+    if (customData !== undefined) sanitizedBase[customDataKey] = sanitizeWorkflowCustomData(customData);
+    if (Object.keys(sanitizedBase).length === 0) throw new Error("Daftra write body is empty");
+    return sanitizedBase;
+  }
+
   const sanitized = sanitizeAgainstSchema(body, schema, operation.id);
   if (!isObject(sanitized) || Object.keys(sanitized).length === 0) {
     throw new Error("Daftra write body is empty");
@@ -272,7 +366,14 @@ export async function callDaftra(op: Operation, args: Dict): Promise<ToolResult>
   const timeout = Math.min(120000, Math.max(1000, Number(Deno.env.get("DAFTRA_TIMEOUT") || 60) * 1000));
   const method = op.m.toUpperCase();
   const safeArgs = WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(op.id)
-    ? { ...args, body: sanitizeDaftraWriteBody(op, args.body) }
+    ? {
+        ...args,
+        body: sanitizeDaftraWriteBody(
+          op,
+          args.body,
+          isObject(args.path_params) ? args.path_params : undefined,
+        ),
+      }
     : args;
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return toolResult("Unsupported HTTP method", true);
 

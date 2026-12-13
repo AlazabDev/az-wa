@@ -1,4 +1,7 @@
-import { sanitizeMagicplanProjectBody } from "../magicplan-client.ts";
+import {
+  sanitizeMagicplanProjectBody,
+  sanitizeMagicplanTeamBody,
+} from "../magicplan-client.ts";
 
 function assertEqual(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -43,5 +46,19 @@ Deno.test("Magicplan project updates reject unlisted fields at every level", () 
       custom_fields: [{ id: "field-1", value: "ok", is_admin: true }],
     }),
     "Unsupported custom_fields[0] field: is_admin",
+  );
+});
+
+Deno.test("Magicplan team creation accepts only a nonempty name", () => {
+  assertEqual(sanitizeMagicplanTeamBody({ name: "Field Operations" }), {
+    name: "Field Operations",
+  });
+  assertRejected(
+    () => sanitizeMagicplanTeamBody({ name: "Field Operations", owner: "other-user" }),
+    "Unsupported team field: owner",
+  );
+  assertRejected(
+    () => sanitizeMagicplanTeamBody({ name: " " }),
+    "nonempty string",
   );
 });

@@ -28,6 +28,16 @@ export interface BroadcastCsvContact {
   name?: string;
 }
 
+/** Quote a CSV cell and make spreadsheet formula prefixes inert. */
+export function escapeBroadcastCsvCell(value: string): string {
+  const safeValue = /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+  return `"${safeValue.replace(/"/g, '""')}"`;
+}
+
+export function toBroadcastCsv(rows: readonly (readonly string[])[]): string {
+  return rows.map((row) => row.map(escapeBroadcastCsvCell).join(',')).join('\n');
+}
+
 export type BroadcastCsvError =
   /** No `phone` header — the one column we can't work without. */
   | 'missing_phone_column'

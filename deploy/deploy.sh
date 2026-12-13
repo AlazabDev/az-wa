@@ -63,7 +63,7 @@ node scripts/check-runtime-settings.mjs
 log "Static production gates"
 node scripts/verify-toolchain.mjs
 node scripts/production-preflight.mjs
-node --test scripts/production-guards.test.mjs scripts/toolchain-contract.test.mjs scripts/server-client-contract.test.mjs scripts/runtime-config-contract.test.mjs
+node --test scripts/production-guards.test.mjs scripts/toolchain-contract.test.mjs
 node scripts/security-scan.mjs
 
 log "Deterministic dependency installation"

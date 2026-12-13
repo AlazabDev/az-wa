@@ -78,6 +78,20 @@ Deno.test("Daftra writes enforce required fields and declared primitive types", 
 Deno.test("selected Daftra write bodies reject unapproved fields or fail closed", () => {
   const selectedOperations = [
     "post_purchase_debit_note",
+    "post_treasuries_format",
+    "put_treasuries_id_format",
+    "post_incomes_format",
+    "put_incomes_id_format",
+    "post_expenses_format",
+    "put_expenses_id_format",
+    "post_credit_charge",
+    "post_department",
+    "post_leave_application",
+    "put_leave_application_ID",
+    "post_employee_asset",
+    "post_attendance_log",
+    "post_designation",
+    "put_work_orders_id_format",
     "put_suppliers_id_format",
     "put_purchase_orders_id_format",
     "put_department_id",
@@ -117,6 +131,52 @@ Deno.test("selected Daftra write bodies reject unapproved fields or fail closed"
       }
     }
   }
+});
+
+Deno.test("Daftra workflow creation restricts top-level and dynamic custom fields", () => {
+  const operation = operationById("post_le_workflow_type_entity_workflow_id");
+  const clean = sanitizeDaftraWriteBody(
+    operation,
+    {
+      title: "Inspection",
+      "le_workflow-type-entity-56_custom_data": { inspection_code: "A-12", approved: true },
+    },
+    { workflow_id: "56" },
+  );
+  if (JSON.stringify(clean) !== JSON.stringify({
+    title: "Inspection",
+    "le_workflow-type-entity-56_custom_data": { inspection_code: "A-12", approved: true },
+  })) {
+    throw new Error("Documented workflow fields were not preserved");
+  }
+
+  expectRejected(
+    () => sanitizeDaftraWriteBody(
+      operation,
+      { title: "Inspection", is_admin: true },
+      { workflow_id: "56" },
+    ),
+    "Unsupported field",
+  );
+  const unsafeCustomData = JSON.parse(
+    '{"le_workflow-type-entity-56_custom_data":{"__proto__":"blocked"}}',
+  ) as Record<string, unknown>;
+  expectRejected(
+    () => sanitizeDaftraWriteBody(
+      operation,
+      unsafeCustomData,
+      { workflow_id: "56" },
+    ),
+    "Unsupported workflow custom field",
+  );
+  expectRejected(
+    () => sanitizeDaftraWriteBody(
+      operation,
+      { "le_workflow-type-entity-57_custom_data": { field: "value" } },
+      { workflow_id: "56" },
+    ),
+    "Unsupported workflow custom-data field",
+  );
 });
 
 Deno.test("Daftra category display-order accepts only numeric positions and category ids", () => {

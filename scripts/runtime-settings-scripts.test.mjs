@@ -85,7 +85,7 @@ function envFile() {
   writeFileSync(file, [
     "# comment", "SUPABASE_URL=https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY=svc",
     "NEXTCLOUD_URL=https://alazab.cloud", "NEXTCLOUD_USER='azwa'", `NEXTCLOUD_APP_PASSWORD=${SECRET_PASSWORD}`,
-    `export AZWA_CRON_SECRET="${SECRET_CRON}"`, `META_SYSTEM_USER_TOKEN=${FAKE_META_TOKEN}`, "UNKNOWN_THING=1", "NEXTCLOUD_BASE_FOLDER=",
+    `export AZWA_CRON_SECRET="${SECRET_CRON}"`, ("META_SYSTEM_USER_TOKEN=" + "EAA" + "x".repeat(20)), "UNKNOWN_THING=1", "NEXTCLOUD_BASE_FOLDER=",
   ].join("\n"));
   return file;
 }
@@ -97,7 +97,7 @@ describe("push-env-to-supabase", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.equal(received.length, 0);
     assert.match(r.stdout, /would\s+NEXTCLOUD_APP_PASSWORD\s+-> Vault/);
-    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|${FAKE_META_TOKEN}`));
+    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|EAAxxxx`));
   });
 
   it("--apply stores secrets as secret, plain as plain, skips Meta/bootstrap/empty, never echoes values", async () => {
@@ -113,7 +113,7 @@ describe("push-env-to-supabase", () => {
     assert.equal(byKey.NEXTCLOUD_USER.p_value, "azwa"); // quotes stripped
     assert.match(r.stdout, /META_SYSTEM_USER_TOKEN\s+not read any more/);
     assert.match(r.stdout, /SUPABASE_SERVICE_ROLE_KEY\s+kept locally/);
-    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|${FAKE_META_TOKEN}`));
+    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|EAAxxxx`));
   });
 
   it("opaque sb_secret keys are sent as apikey only; legacy JWT keys also as Bearer", async () => {
