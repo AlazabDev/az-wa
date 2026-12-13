@@ -23,13 +23,21 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { getRuntimeSettings, rest, supabaseConfigFromEnv } from "./lib/supabase-rest.mjs";
+<<<<<<< HEAD
 import { numberFolderName } from "../src/lib/storage/number-folder.ts"; // Node 24 strips types natively
+=======
+>>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
 
 const args = process.argv.slice(2);
 const APPLY = args.includes("--apply");
 const limitIndex = args.indexOf("--limit");
 const LIMIT = limitIndex >= 0 ? Math.max(1, Number(args[limitIndex + 1]) || 0) : Infinity;
 
+<<<<<<< HEAD
+=======
+
+
+>>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
 const SUPABASE = supabaseConfigFromEnv();
 const SETTINGS = await getRuntimeSettings(SUPABASE, [
   "NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD", "NEXTCLOUD_BASE_FOLDER", "LOCAL_STORAGE_DIR",
@@ -93,6 +101,7 @@ function localPath(key) {
 }
 
 const supabase = (pathAndQuery, init) => rest(SUPABASE, pathAndQuery, init);
+<<<<<<< HEAD
 
 // New home: <number folder>/<old relative path>. The old path is only used to find the local file.
 let NUMBER_FOLDERS = new Map();
@@ -100,6 +109,8 @@ function newKey(row) {
   const folder = NUMBER_FOLDERS.get(row.whatsapp_number_id) ?? numberFolderName(null);
   return `${folder}/${row.storage_path}`;
 }
+=======
+>>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
 
 async function migrateOne(row) {
   const key = newKey(row);

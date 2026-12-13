@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { test } from "node:test";
+import ts from "typescript";
 
 // Runtime configuration lives in Supabase. The local environment may only supply the
 // credentials needed to reach Supabase itself (plus the browser-side locale flag).
@@ -11,18 +12,24 @@ const ENV_ALLOWED = new Set([
   "src/lib/i18n/translate.ts",
 ]);
 
-function walk(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+test("active application code reads process.env only in the Supabase bootstrap files", () => {
+  // Use the same roots and transitive imports as TypeScript. Staged Next.js
+  // modules are outside the runtime unless an active entry point imports them.
+  const root = resolve(import.meta.dirname, "..");
+  const configPath = resolve(root, "tsconfig.json");
+  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+  assert.equal(configFile.error, undefined);
+  const config = ts.parseJsonConfigFileContent(configFile.config, ts.sys, root, undefined, configPath);
+  assert.deepEqual(config.errors, []);
+  const program = ts.createProgram(config.fileNames, config.options);
+  const sources = program.getSourceFiles().flatMap((file) => {
+    const path = relative(root, file.fileName).replaceAll("\\", "/");
+    return path.startsWith("src/") && !file.isDeclarationFile ? [{ path, text: file.text }] : [];
   });
-}
-const sources = walk("src").filter((f) => /\.(ts|tsx)$/.test(f) && !f.includes(".test.") && !f.endsWith(".gen.ts"));
-
-test("application code reads process.env only in the Supabase bootstrap files", () => {
-  const offenders = sources.filter(
-    (f) => !ENV_ALLOWED.has(f) && /process\.env|Reflect\.get\(process/.test(readFileSync(f, "utf8")),
-  );
+  assert.ok(sources.some(({ path }) => path === "src/lib/config.server.ts"));
+  const offenders = sources
+    .filter(({ path, text }) => !ENV_ALLOWED.has(path) && /process\.env|Reflect\.get\(process/.test(text))
+    .map(({ path }) => path);
   assert.deepEqual(offenders, [], `read this value from Supabase via @/lib/config.server instead: ${offenders.join(", ")}`);
 });
 

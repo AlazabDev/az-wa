@@ -29,7 +29,11 @@
     "verify:production": "bash scripts/production-closure.sh",
     "test:guards": "node --test scripts/production-guards.test.mjs scripts/toolchain-contract.test.mjs scripts/server-client-contract.test.mjs scripts/runtime-config-contract.test.mjs",
     "test:design": "node --test scripts/design-contract.test.mjs",
+<<<<<<< HEAD
     "test:storage": "node --experimental-strip-types --test scripts/nextcloud-storage.test.mjs scripts/config-settings.test.mjs scripts/runtime-settings-scripts.test.mjs scripts/number-folders.test.mjs",
+=======
+    "test:storage": "node --experimental-strip-types --test scripts/nextcloud-storage.test.mjs scripts/config-settings.test.mjs scripts/runtime-settings-scripts.test.mjs",
+>>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
     "test:integration": "node --test scripts/integration-contract.test.mjs",
     "test:security": "node --test scripts/meta-signature.test.mjs scripts/security-contract.test.mjs scripts/security-scan.test.mjs && node scripts/security-scan.mjs"
   },

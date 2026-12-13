@@ -88,7 +88,6 @@ export function PipelineSettings({
 
   // Reset form state when the dialog opens or its prop inputs change
   // — legitimate prop-driven sync.
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!open) {
       wasOpen.current = false;
@@ -103,7 +102,6 @@ export function PipelineSettings({
     setLocalStages(sortByPosition(stages));
     setShowDeleteConfirm(false);
   }, [open, pipeline, stages]);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
