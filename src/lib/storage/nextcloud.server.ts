@@ -27,15 +27,32 @@ type NextcloudConfig = {
   baseFolder: string[];
 };
 
-function optionalEnv(name: string): string | undefined {
-  const value = Reflect.get(process.env, name) as string | undefined;
-  return value?.trim() || undefined;
+type SettingsLoader = (keys: readonly string[]) => Promise<Record<string, string | undefined>>;
+
+const SETTING_KEYS = [
+  "NEXTCLOUD_URL",
+  "NEXTCLOUD_USER",
+  "NEXTCLOUD_APP_PASSWORD",
+  "NEXTCLOUD_BASE_FOLDER",
+] as const;
+
+let settingsLoader: SettingsLoader | null = null;
+
+/** Test hook: supply settings without Supabase. Call with no argument to restore. */
+export function setNextcloudSettingsLoader(loader?: SettingsLoader): void {
+  settingsLoader = loader ?? null;
 }
 
-function requiredEnv(name: string): string {
-  const value = optionalEnv(name);
-  if (!value) throw new Error(`Missing required environment variable ${name}`);
-  return value;
+async function loadSettings(): Promise<Record<(typeof SETTING_KEYS)[number], string | undefined>> {
+  const loader: SettingsLoader =
+    settingsLoader ?? (await import("@/lib/config.server")).getSettings;
+  const values = await loader(SETTING_KEYS);
+  return {
+    NEXTCLOUD_URL: values["NEXTCLOUD_URL"]?.trim() || undefined,
+    NEXTCLOUD_USER: values["NEXTCLOUD_USER"]?.trim() || undefined,
+    NEXTCLOUD_APP_PASSWORD: values["NEXTCLOUD_APP_PASSWORD"]?.trim() || undefined,
+    NEXTCLOUD_BASE_FOLDER: values["NEXTCLOUD_BASE_FOLDER"]?.trim() || undefined,
+  };
 }
 
 function splitPath(value: string): string[] {
@@ -53,20 +70,25 @@ function assertSafeSegments(segments: string[]): void {
   }
 }
 
-export function nextcloudConfigured(): boolean {
-  return Boolean(
-    optionalEnv("NEXTCLOUD_URL") &&
-      optionalEnv("NEXTCLOUD_USER") &&
-      optionalEnv("NEXTCLOUD_APP_PASSWORD"),
-  );
+export async function nextcloudConfigured(): Promise<boolean> {
+  const values = await loadSettings();
+  return Boolean(values.NEXTCLOUD_URL && values.NEXTCLOUD_USER && values.NEXTCLOUD_APP_PASSWORD);
 }
 
-function readConfig(): NextcloudConfig {
-  const url = new URL(requiredEnv("NEXTCLOUD_URL"));
+async function readConfig(): Promise<NextcloudConfig> {
+  const values = await loadSettings();
+  const missing = SETTING_KEYS.filter(
+    (key) => key !== "NEXTCLOUD_BASE_FOLDER" && !values[key],
+  );
+  if (missing.length > 0) {
+    throw new Error(`Missing Nextcloud settings in Supabase: ${missing.join(", ")}`);
+  }
+
+  const url = new URL(values.NEXTCLOUD_URL as string);
   if (url.protocol !== "https:") throw new Error("NEXTCLOUD_URL must use https");
-  const user = requiredEnv("NEXTCLOUD_USER");
-  const password = requiredEnv("NEXTCLOUD_APP_PASSWORD");
-  const baseFolder = splitPath(optionalEnv("NEXTCLOUD_BASE_FOLDER") ?? "AzWA/media");
+  const user = values.NEXTCLOUD_USER as string;
+  const password = values.NEXTCLOUD_APP_PASSWORD as string;
+  const baseFolder = splitPath(values.NEXTCLOUD_BASE_FOLDER ?? "AzWA/media");
   assertSafeSegments(baseFolder);
 
   return {
@@ -86,9 +108,9 @@ function davUrl(config: NextcloudConfig, segments: string[]): string {
 }
 
 /** Human-readable location shown in the admin UI (no secrets). */
-export function nextcloudFolderLabel(): string {
-  if (!nextcloudConfigured()) return "not configured";
-  const config = readConfig();
+export async function nextcloudFolderLabel(): Promise<string> {
+  if (!(await nextcloudConfigured())) return "not configured";
+  const config = await readConfig();
   return `${new URL(config.origin).host}/${config.baseFolder.join("/")}`;
 }
 
@@ -159,7 +181,7 @@ export async function putNextcloudObject(input: {
   body: ReadableStream<Uint8Array> | NodeJS.ReadableStream | Buffer | Uint8Array;
   contentType?: string;
 }): Promise<NextcloudUploadResult> {
-  const config = readConfig();
+  const config = await readConfig();
   const keySegments = splitPath(input.key);
   if (keySegments.length === 0) throw new Error("Invalid storage path");
   assertSafeSegments(keySegments);
@@ -192,7 +214,7 @@ export async function putNextcloudObject(input: {
   }
 
   return {
-    folder: nextcloudFolderLabel(),
+    folder: await nextcloudFolderLabel(),
     key: input.key,
     size: bytes.byteLength,
     sha256,
@@ -205,7 +227,7 @@ export async function putNextcloudObject(input: {
  * Range is forwarded so audio/video seeking keeps working.
  */
 export async function getNextcloudObject(key: string, range?: string | null): Promise<Response> {
-  const config = readConfig();
+  const config = await readConfig();
   const segments = splitPath(key);
   if (segments.length === 0) throw new Error("Invalid storage path");
   assertSafeSegments(segments);
@@ -221,7 +243,7 @@ export async function getNextcloudObject(key: string, range?: string | null): Pr
 }
 
 export async function deleteNextcloudObject(key: string): Promise<void> {
-  const config = readConfig();
+  const config = await readConfig();
   const segments = splitPath(key);
   if (segments.length === 0) throw new Error("Invalid storage path");
   assertSafeSegments(segments);
@@ -238,10 +260,11 @@ export async function deleteNextcloudObject(key: string): Promise<void> {
 
 /** Verifies reachability AND credentials (a bare HEAD on the host would not). */
 export async function checkNextcloudConnection(): Promise<{ ok: boolean; detail: string }> {
-  if (!nextcloudConfigured()) return { ok: false, detail: "Nextcloud is not configured" };
-
   try {
-    const config = readConfig();
+    if (!(await nextcloudConfigured())) {
+      return { ok: false, detail: "Nextcloud is not configured in Supabase settings" };
+    }
+    const config = await readConfig();
     const response = await fetch(`${davRoot(config)}/`, {
       method: "PROPFIND",
       headers: { Authorization: config.authorization, Depth: "0" },

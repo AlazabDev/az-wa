@@ -16,6 +16,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { newPublicToken, publicFileUrl } from "@/lib/storage/local.server";
+import { numberFolderName, UNASSIGNED_FOLDER } from "@/lib/storage/number-folder";
 import {
   MAX_NEXTCLOUD_MEDIA_BYTES,
   NEXTCLOUD_PROVIDER,
@@ -24,7 +25,7 @@ import {
   putNextcloudObject,
 } from "@/lib/storage/nextcloud.server";
 
-import { GRAPH_BASE, resolveCredential } from "./graph.server";
+import { graphBase, resolveCredential } from "./graph.server";
 
 const MEDIA_QUEUE = "media-downloads";
 
@@ -84,6 +85,7 @@ function folderFor(mime: string | null, extension: string) {
 }
 
 function storagePath(input: {
+  numberFolder: string;
   timestamp: string | null;
   mediaId: string;
   mime: string | null;
@@ -99,7 +101,7 @@ function storagePath(input: {
   return {
     extension,
     folder,
-    key: `${year}/${month}/${folder}/${input.mediaId}.${extension}`,
+    key: `${input.numberFolder}/${year}/${month}/${folder}/${input.mediaId}.${extension}`,
   };
 }
 
@@ -171,6 +173,17 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     };
   }
 
+  // Each WhatsApp number gets its own folder in Nextcloud.
+  let numberFolder = UNASSIGNED_FOLDER;
+  if (media.whatsapp_number_id) {
+    const { data: number } = await supabaseAdmin
+      .from("whatsapp_numbers")
+      .select("display_phone_number")
+      .eq("id", media.whatsapp_number_id)
+      .maybeSingle();
+    numberFolder = numberFolderName(number?.display_phone_number);
+  }
+
   const attemptNo = (media.download_attempts ?? 0) + 1;
   await supabaseAdmin
     .from("media")
@@ -202,7 +215,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   }
 
   // Resolve Meta's short-lived authenticated download URL.
-  const metaRes = await fetch(`${GRAPH_BASE}/${media.meta_media_id}`, {
+  const metaRes = await fetch(`${await graphBase()}/${media.meta_media_id}`, {
     headers: { Authorization: `Bearer ${cred.token}` },
   });
   const meta = (await metaRes.json().catch(() => null)) as {
@@ -246,6 +259,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     return fail("Unsupported WhatsApp media type", binRes.status);
   }
   const object = storagePath({
+    numberFolder,
     timestamp: media.received_at ?? media.created_at,
     mediaId: media.id,
     mime,
@@ -255,7 +269,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   const contentLengthHeader = binRes.headers.get("content-length");
   const headerLength = contentLengthHeader ? Number(contentLengthHeader) : undefined;
 
-  if (!nextcloudConfigured()) {
+  if (!(await nextcloudConfigured())) {
     await binRes.body.cancel();
     return fail("Nextcloud storage is not configured", null);
   }
@@ -281,7 +295,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     .update({
       download_status: "downloaded",
       storage_provider: NEXTCLOUD_PROVIDER,
-      storage_bucket: nextcloudFolderLabel(),
+      storage_bucket: await nextcloudFolderLabel(),
       storage_path: stored.key,
       mime_type: mime ?? null,
       file_size: contentLength ?? 0,
@@ -293,7 +307,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
         archive_folder: object.folder,
         archive_extension: object.extension,
         public_token: publicToken,
-        public_url: publicFileUrl(publicToken),
+        public_url: await publicFileUrl(publicToken),
       },
     })
     .eq("id", media.id);

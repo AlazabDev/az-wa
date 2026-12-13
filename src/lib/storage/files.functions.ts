@@ -208,7 +208,7 @@ export const listStoredFiles = createServerFn({ method: "POST" })
 
     let bucket = "";
     try {
-      bucket = nextcloudFolderLabel();
+      bucket = await nextcloudFolderLabel();
     } catch {
       bucket = "not configured";
     }
@@ -254,10 +254,10 @@ export const getStoredFileUrl = createServerFn({ method: "POST" })
       token = newPublicToken();
       await supabaseAdmin
         .from("media")
-        .update({ metadata: { ...meta, public_token: token, public_url: publicFileUrl(token) } })
+        .update({ metadata: { ...meta, public_token: token, public_url: await publicFileUrl(token) } })
         .eq("id", media.id);
     }
-    return { url: publicFileUrl(token), expiresIn: 0, isPublic: true };
+    return { url: await publicFileUrl(token), expiresIn: 0, isPublic: true };
   });
 
 /** Retries Meta -> Nextcloud archival for one failed or pending media row. */

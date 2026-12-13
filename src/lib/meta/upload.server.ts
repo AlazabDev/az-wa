@@ -8,7 +8,7 @@
  *      `file_offset: 0` plus the raw binary body -> { h: "<header_handle>" }
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { GRAPH_BASE, resolveCredential } from "./graph.server";
+import { graphBase, resolveCredential } from "./graph.server";
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
@@ -54,7 +54,7 @@ async function resolveMetaAppId(scope: UploadScope): Promise<string | null> {
   const rows = data ?? [];
   const scoped = rows.find((row) => row.business_portfolio_id === scope.businessPortfolioId);
   const chosen = scoped ?? rows[0];
-  return chosen?.meta_app_id ?? process.env["META_APP_ID"] ?? null;
+  return chosen?.meta_app_id ?? null;
 }
 
 async function logUpload(
@@ -107,7 +107,7 @@ export async function uploadHeaderMedia(input: {
     return { ok: false, error: "No active Meta app is configured for this organization" };
   }
 
-  const sessionUrl = new URL(`${GRAPH_BASE}/${appId}/uploads`);
+  const sessionUrl = new URL(`${await graphBase()}/${appId}/uploads`);
   sessionUrl.searchParams.set("file_name", input.fileName);
   sessionUrl.searchParams.set("file_length", String(input.bytes.byteLength));
   sessionUrl.searchParams.set("file_type", input.mimeType);
@@ -142,7 +142,7 @@ export async function uploadHeaderMedia(input: {
   const uploadSessionId = sessionPayload.id;
 
   started = Date.now();
-  const uploadResponse = await fetch(`${GRAPH_BASE}/${uploadSessionId}`, {
+  const uploadResponse = await fetch(`${await graphBase()}/${uploadSessionId}`, {
     method: "POST",
     headers: {
       // The transfer step authenticates with the OAuth scheme, not Bearer.

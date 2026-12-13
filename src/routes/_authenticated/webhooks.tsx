@@ -184,7 +184,7 @@ function StorageStatusCard({
         <p>
           Object path pattern:{" "}
           <span className="font-mono text-foreground">
-            {storage.folder}/&lt;year&gt;/&lt;month&gt;/&lt;type&gt;/&lt;media-id&gt;.&lt;ext&gt;
+            {storage.folder}/&lt;number&gt;/&lt;year&gt;/&lt;month&gt;/&lt;type&gt;/&lt;media-id&gt;.&lt;ext&gt;
           </span>
         </p>
         <p>
@@ -834,34 +834,6 @@ function WebhooksPage() {
             </dt>
             <dd className="mt-1.5 font-mono text-sm text-foreground" dir="ltr">
               {META_WEBHOOK_INTERNAL_PATH}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Env fallback — verify token
-            </dt>
-            <dd className="mt-1 text-xs">
-              {ctx?.verifyTokenEnv ? (
-                <span className="text-emerald-600">{ctx.verifyTokenEnv}</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Not set — using Vault credentials only
-                </span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Env fallback — app secret
-            </dt>
-            <dd className="mt-1 text-xs">
-              {ctx?.appSecretEnv ? (
-                <span className="text-emerald-600">{ctx.appSecretEnv}</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Not set — using Vault credentials only
-                </span>
-              )}
             </dd>
           </div>
         </div>

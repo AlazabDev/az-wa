@@ -8,6 +8,7 @@ import {
   getOrganizationIdBySlug,
   hasOrganizationPermission,
 } from "../_shared/access-control.ts";
+import { assertPublicWebhookUrl } from "../_shared/ssrf.ts";
 
 // تهيئة Supabase Client
 const supabase = createClient(
@@ -73,21 +74,26 @@ Deno.serve(async (req: Request) => {
       return createErrorResponse("Forbidden", 403);
     }
 
-    if (image_url !== undefined && image_url !== null) {
-      return createErrorResponse("Only uploaded image content is accepted", 400);
-    }
-
-    // التحقق من وجود صورة مرفوعة
-    if (!image_base64 && !image_buffer) {
+    // التحقق من وجود صورة
+    if (!image_url && !image_base64 && !image_buffer) {
       return createErrorResponse(
-        "No uploaded image provided. Please provide image_base64 or image_buffer",
+        "No image provided. Please provide image_url, image_base64, or image_buffer",
         400,
       );
     }
 
     // 1. حساب hash للصورة للتخزين المؤقت
     let imageData: string | Uint8Array;
-    if (image_base64) {
+    if (image_url) {
+      if (typeof image_url !== "string") return createErrorResponse("Invalid image_url", 400);
+      const destination = await assertPublicWebhookUrl(image_url);
+      if (!destination.ok) {
+        return createErrorResponse("Image URL must be a public HTTPS address", 400);
+      }
+      const response = await fetch(image_url, { redirect: "error" });
+      if (!response.ok) return createErrorResponse("Unable to retrieve image", 400);
+      imageData = new Uint8Array(await response.arrayBuffer());
+    } else if (image_base64) {
       if (typeof image_base64 !== "string") return createErrorResponse("Invalid image_base64", 400);
       imageData = image_base64;
     } else {
@@ -147,10 +153,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     console.error("❌ Error in ai_image_analyze:", error);
-    return createErrorResponse(
-      error instanceof Error ? error.message : "Internal server error",
-      500,
-    );
+    return createErrorResponse(error.message || "Internal server error", 500);
   }
 });
 
@@ -165,9 +168,7 @@ async function calculateImageHash(data: string | Uint8Array): Promise<string> {
     bytes = data;
   }
 
-  const imageBuffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(imageBuffer).set(bytes);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", imageBuffer);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
