@@ -10,13 +10,10 @@ const {
   getNextcloudObject,
   nextcloudFolderLabel,
   putNextcloudObject,
-  setNextcloudSettingsLoader,
 } = mod;
 
 const realFetch = globalThis.fetch;
-// Settings come from Supabase in production; tests inject them (no process.env involved).
-let settings;
-const loader = async (keys) => Object.fromEntries(keys.map((key) => [key, settings[key]]));
+const ENV = ["NEXTCLOUD_URL", "NEXTCLOUD_USER", "NEXTCLOUD_APP_PASSWORD", "NEXTCLOUD_BASE_FOLDER"];
 
 function mockFetch(handler) {
   const calls = [];
@@ -30,17 +27,14 @@ function mockFetch(handler) {
 
 describe("nextcloud storage (WebDAV)", () => {
   beforeEach(() => {
-    settings = {
-      NEXTCLOUD_URL: "https://alazab.cloud",
-      NEXTCLOUD_USER: "azwa",
-      NEXTCLOUD_APP_PASSWORD: "app-pass",
-      NEXTCLOUD_BASE_FOLDER: "AzWA/media",
-    };
-    setNextcloudSettingsLoader(loader);
+    process.env.NEXTCLOUD_URL = "https://alazab.cloud";
+    process.env.NEXTCLOUD_USER = "azwa";
+    process.env.NEXTCLOUD_APP_PASSWORD = "app-pass";
+    process.env.NEXTCLOUD_BASE_FOLDER = "AzWA/media";
   });
   afterEach(() => {
     globalThis.fetch = realFetch;
-    setNextcloudSettingsLoader();
+    for (const name of ENV) delete process.env[name];
   });
 
   it("creates parent folders, then PUTs with length, checksum and basic auth", async () => {
@@ -74,7 +68,7 @@ describe("nextcloud storage (WebDAV)", () => {
   it("rejects path traversal and non-https servers", async () => {
     mockFetch(() => new Response(null, { status: 201 }));
     await assert.rejects(putNextcloudObject({ key: "../etc/passwd", body: Buffer.from("x") }), /Invalid storage path/);
-    settings.NEXTCLOUD_URL = "http://alazab.cloud";
+    process.env.NEXTCLOUD_URL = "http://alazab.cloud";
     await assert.rejects(putNextcloudObject({ key: "a.txt", body: Buffer.from("x") }), /https/);
   });
 
@@ -99,21 +93,11 @@ describe("nextcloud storage (WebDAV)", () => {
     await deleteNextcloudObject("2026/12/img/abc.jpg");
   });
 
-  it("reports missing Supabase settings instead of guessing", async () => {
-    settings = { NEXTCLOUD_URL: "https://alazab.cloud" };
-    mockFetch(() => new Response(null, { status: 201 }));
-    await assert.rejects(
-      putNextcloudObject({ key: "a/b.txt", body: Buffer.from("x") }),
-      /Missing Nextcloud settings in Supabase: NEXTCLOUD_USER, NEXTCLOUD_APP_PASSWORD/,
-    );
-    assert.match((await checkNextcloudConnection()).detail, /not configured in Supabase/);
-  });
-
   it("connection check separates auth failure from success", async () => {
     mockFetch(() => new Response(null, { status: 401 }));
     assert.deepEqual(await checkNextcloudConnection(), { ok: false, detail: "HTTP 401 · invalid user or app password" });
     mockFetch(() => new Response(null, { status: 207 }));
     assert.equal((await checkNextcloudConnection()).ok, true);
-    assert.equal(await nextcloudFolderLabel(), "alazab.cloud/AzWA/media");
+    assert.equal(nextcloudFolderLabel(), "alazab.cloud/AzWA/media");
   });
 });
