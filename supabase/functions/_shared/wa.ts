@@ -1,10 +1,11 @@
 // Helpers for the WhatsApp Cloud API + MinIO archiving, shared by functions.
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getMinioConfig, putObject } from "./minio.ts";
+import { getMinioConfig, putObject } from "./minio-x.ts";
 import {
   isSupportedWhatsAppMime,
   MAX_WHATSAPP_MEDIA_BYTES,
   readMediaResponse,
+  sanitizeWhatsAppMediaFilename,
 } from "./media-limits.ts";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
@@ -62,7 +63,9 @@ export async function archiveMedia(opts: {
   const bytes = await readMediaResponse(binRes);
 
   const mime = meta.mime_type?.split(";")[0] ?? "application/octet-stream";
-  const fileName = opts.filenameHint || `${mediaKind(mime)}_${opts.mediaId}.${extFromMime(mime)}`;
+  const fileName = opts.filenameHint?.trim()
+    ? sanitizeWhatsAppMediaFilename(opts.filenameHint)
+    : `${mediaKind(mime)}_${opts.mediaId}.${extFromMime(mime)}`;
   const d = new Date();
   const key = `${opts.userId}/${opts.accountId}/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${opts.mediaId}-${fileName}`;
 

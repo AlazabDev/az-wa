@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBroadcastCsv } from './broadcast-csv';
+import { escapeBroadcastCsvCell, parseBroadcastCsv, toBroadcastCsv } from './broadcast-csv';
 
 describe('parseBroadcastCsv', () => {
   it('parses phone + name into the audience shape', () => {
@@ -133,5 +133,17 @@ describe('parseBroadcastCsv', () => {
         { phone: '+15559990000', name: 'Grace' },
       ],
     });
+  });
+});
+
+describe('broadcast CSV export safety', () => {
+  it('neutralizes formula prefixes, including after whitespace, while preserving CSV quoting', () => {
+    expect(escapeBroadcastCsvCell('=HYPERLINK("https://example.invalid")')).toBe(
+      `"'=HYPERLINK(""https://example.invalid"")"`,
+    );
+    expect(escapeBroadcastCsvCell('\t@SUM(A1:A2)')).toBe(`"'\t@SUM(A1:A2)"`);
+    expect(toBroadcastCsv([['+15551230000', 'Ada, Lovelace']])).toBe(
+      `"'+15551230000","Ada, Lovelace"`,
+    );
   });
 });

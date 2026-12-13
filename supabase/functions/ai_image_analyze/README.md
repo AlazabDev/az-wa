@@ -11,7 +11,7 @@ curl -X POST https://your-project.supabase.co/functions/v1/ai_image_analyze \
   -H "Authorization: Bearer YOUR_ANON_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "image_url": "https://example.com/image.jpg",
+    "image_base64": "<base64-encoded uploaded image bytes>",
     "caption": "حوض المطبخ مسدود",
     "conversation_id": "abc-123",
     "request_id": "mr-123"

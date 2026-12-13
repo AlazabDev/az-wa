@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
 import { isTrustedServiceRequest } from "../_shared/access-control.ts";
+import { assertPublicWebhookUrl } from "../_shared/ssrf.ts";
 import {
   isSupportedWhatsAppMime,
   MAX_WHATSAPP_MEDIA_BYTES,
@@ -141,8 +142,13 @@ async function processWebhookDelivery(supabase: any, job: any) {
 
   if (!ep || !ep.is_enabled) return;
 
+  if (typeof ep.url !== "string") throw new Error("Webhook destination is invalid");
+  const destination = await assertPublicWebhookUrl(ep.url);
+  if (!destination.ok) throw new Error("Webhook destination is not allowed");
+
   const response = await fetch(ep.url, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ event: event_type, data: payload, timestamp: new Date().toISOString() }),
   });
@@ -195,6 +201,8 @@ async function processMedia(supabase: any, job: any) {
 
   if (!mediaRes.ok || !mediaRes.body) throw new Error(`Failed to download media: ${mediaRes.status}`);
   const mediaBytes = await readMediaResponse(mediaRes);
+  const mediaBuffer = new ArrayBuffer(mediaBytes.byteLength);
+  new Uint8Array(mediaBuffer).set(mediaBytes);
 
   // Generate storage key
   const ext = (mediaInfo.mime_type || "application/octet-stream").split("/").pop() || "bin";
@@ -211,7 +219,7 @@ async function processMedia(supabase: any, job: any) {
   if (uploadErr) throw new Error(`Storage upload failed: ${uploadErr.message}`);
 
   // Compute SHA-256
-  const hashBuffer = await crypto.subtle.digest("SHA-256", mediaBytes);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", mediaBuffer);
   const sha256 = Array.from(new Uint8Array(hashBuffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -257,7 +265,7 @@ async function processMedia(supabase: any, job: any) {
         const formData = new FormData();
         formData.append(
           "file",
-          new Blob([mediaBytes], { type: mediaInfo.mime_type || "application/octet-stream" }),
+          new Blob([mediaBuffer], { type: mediaInfo.mime_type || "application/octet-stream" }),
           fileName,
         );
         formData.append("parent_dir", folderPath);
