@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +9,8 @@ import { after, before, describe, it } from "node:test";
 // Operational scripts against a fake PostgREST. Verifies behaviour AND that secret values never reach stdout/stderr.
 const SECRET_PASSWORD = "nc-app-PASSWORD-1234";
 const SECRET_CRON = "cron-SECRET-abcdef";
-const FAKE_META_TOKEN = "EAA" + "x".repeat(40); // built at runtime so secret scanners do not flag the fixture
 let server, base, received, statusRows;
+const tempDirs = [];
 
 before(async () => {
   received = [];
@@ -29,26 +29,62 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => server.close());
+after(async () => {
+  try {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  } finally {
+    for (const dir of tempDirs) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
 
-// Must be async: the fake PostgREST runs in this process, so a blocking spawn would deadlock.
 function run(script, args, key = "sb_secret_testkey") {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [script, ...args],
-      { env: { PATH: process.env.PATH, SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: key }, encoding: "utf8", timeout: 20_000 },
-      (error, stdout, stderr) => resolve({ status: error ? (error.code ?? 1) : 0, stdout, stderr }),
-    );
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [script, ...args], {
+      env: {
+        PATH: process.env.PATH,
+        SUPABASE_URL: base,
+        SUPABASE_SERVICE_ROLE_KEY: key,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => stdout += chunk);
+    child.stderr.on("data", (chunk) => stderr += chunk);
+
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`Script timed out: ${script}`));
+    }, 15000);
+
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+
+    child.once("close", (status, signal) => {
+      clearTimeout(timer);
+      resolve({ status, signal, stdout, stderr });
+    });
   });
 }
 
 function envFile() {
-  const file = join(mkdtempSync(join(tmpdir(), "azwa-")), "az-wa.env");
+  const dir = mkdtempSync(join(tmpdir(), "azwa-"));
+  tempDirs.push(dir);
+  const file = join(dir, "az-wa.env");
   writeFileSync(file, [
     "# comment", "SUPABASE_URL=https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY=svc",
     "NEXTCLOUD_URL=https://alazab.cloud", "NEXTCLOUD_USER='azwa'", `NEXTCLOUD_APP_PASSWORD=${SECRET_PASSWORD}`,
-    `export AZWA_CRON_SECRET="${SECRET_CRON}"`, `META_SYSTEM_USER_TOKEN=${FAKE_META_TOKEN}`, "UNKNOWN_THING=1", "NEXTCLOUD_BASE_FOLDER=",
+    `export AZWA_CRON_SECRET="${SECRET_CRON}"`, ("META_SYSTEM_USER_TOKEN=" + "EAA" + "x".repeat(20)), "UNKNOWN_THING=1", "NEXTCLOUD_BASE_FOLDER=",
   ].join("\n"));
   return file;
 }
@@ -60,7 +96,7 @@ describe("push-env-to-supabase", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.equal(received.length, 0);
     assert.match(r.stdout, /would\s+NEXTCLOUD_APP_PASSWORD\s+-> Vault/);
-    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|${FAKE_META_TOKEN}`));
+    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|EAAxxxx`));
   });
 
   it("--apply stores secrets as secret, plain as plain, skips Meta/bootstrap/empty, never echoes values", async () => {
@@ -76,7 +112,7 @@ describe("push-env-to-supabase", () => {
     assert.equal(byKey.NEXTCLOUD_USER.p_value, "azwa"); // quotes stripped
     assert.match(r.stdout, /META_SYSTEM_USER_TOKEN\s+not read any more/);
     assert.match(r.stdout, /SUPABASE_SERVICE_ROLE_KEY\s+kept locally/);
-    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|${FAKE_META_TOKEN}`));
+    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(`${SECRET_PASSWORD}|${SECRET_CRON}|EAAxxxx`));
   });
 
   it("opaque sb_secret keys are sent as apikey only; legacy JWT keys also as Bearer", async () => {

@@ -24,7 +24,7 @@ import {
   putNextcloudObject,
 } from "@/lib/storage/nextcloud.server";
 
-import { GRAPH_BASE, resolveCredential } from "./graph.server";
+import { graphBase, resolveCredential } from "./graph.server";
 
 const MEDIA_QUEUE = "media-downloads";
 
@@ -202,7 +202,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   }
 
   // Resolve Meta's short-lived authenticated download URL.
-  const metaRes = await fetch(`${GRAPH_BASE}/${media.meta_media_id}`, {
+  const metaRes = await fetch(`${await graphBase()}/${media.meta_media_id}`, {
     headers: { Authorization: `Bearer ${cred.token}` },
   });
   const meta = (await metaRes.json().catch(() => null)) as {
@@ -255,7 +255,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   const contentLengthHeader = binRes.headers.get("content-length");
   const headerLength = contentLengthHeader ? Number(contentLengthHeader) : undefined;
 
-  if (!nextcloudConfigured()) {
+  if (!(await nextcloudConfigured())) {
     await binRes.body.cancel();
     return fail("Nextcloud storage is not configured", null);
   }
@@ -281,7 +281,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     .update({
       download_status: "downloaded",
       storage_provider: NEXTCLOUD_PROVIDER,
-      storage_bucket: nextcloudFolderLabel(),
+      storage_bucket: await nextcloudFolderLabel(),
       storage_path: stored.key,
       mime_type: mime ?? null,
       file_size: contentLength ?? 0,
@@ -293,7 +293,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
         archive_folder: object.folder,
         archive_extension: object.extension,
         public_token: publicToken,
-        public_url: publicFileUrl(publicToken),
+        public_url: await publicFileUrl(publicToken),
       },
     })
     .eq("id", media.id);
