@@ -68,10 +68,7 @@ export const runInboundDiagnostic = createServerFn({ method: "POST" })
     const { newPublicToken, publicFileUrl } = await import("@/lib/storage/local.server");
     const { putNextcloudObject, NEXTCLOUD_PROVIDER, nextcloudFolderLabel } =
       await import("@/lib/storage/nextcloud.server");
-<<<<<<< HEAD
     const { numberFolderName } = await import("@/lib/storage/number-folder");
-=======
->>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
 
     // 2. جلب الأرقام المستهدفة
     let query = supabaseAdmin

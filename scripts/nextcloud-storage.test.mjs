@@ -109,19 +109,6 @@ describe("nextcloud storage (WebDAV)", () => {
     assert.match((await checkNextcloudConnection()).detail, /not configured in Supabase/);
   });
 
-<<<<<<< HEAD
-=======
-  it("reports missing Supabase settings instead of guessing", async () => {
-    settings = { NEXTCLOUD_URL: "https://alazab.cloud" };
-    mockFetch(() => new Response(null, { status: 201 }));
-    await assert.rejects(
-      putNextcloudObject({ key: "a/b.txt", body: Buffer.from("x") }),
-      /Missing Nextcloud settings in Supabase: NEXTCLOUD_USER, NEXTCLOUD_APP_PASSWORD/,
-    );
-    assert.match((await checkNextcloudConnection()).detail, /not configured in Supabase/);
-  });
-
->>>>>>> ec461ee5c29226621d598b2410a112b278f01f3f
   it("connection check separates auth failure from success", async () => {
     mockFetch(() => new Response(null, { status: 401 }));
     assert.deepEqual(await checkNextcloudConnection(), { ok: false, detail: "HTTP 401 · invalid user or app password" });

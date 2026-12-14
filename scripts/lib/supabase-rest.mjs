@@ -1,9 +1,44 @@
 // Minimal PostgREST helper for operational scripts (no dependencies, never logs secrets).
+import { readFileSync } from "node:fs";
+
+/** Parses KEY=value lines (optional `export`, quotes, comments). Values are never printed. */
+export function parseEnv(text) {
+  const out = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+    if (!match) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    out[match[1]] = value;
+  }
+  return out;
+}
+
+/**
+ * The only two values that must exist locally: how to reach Supabase. They are taken from the
+ * process environment if present, otherwise read from the env file — and ONLY these two keys are
+ * read from it, so nothing else in that file is loaded into the shell or the process.
+ */
 export function supabaseConfigFromEnv() {
-  const url = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  let url = (process.env.SUPABASE_URL ?? "").trim();
+  let key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
   if (!url || !key) {
-    console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required (the only local variables the app needs).");
+    const file = process.env.AZWA_ENV_FILE || "/etc/az-wa/az-wa.env";
+    try {
+      const values = parseEnv(readFileSync(file, "utf8"));
+      url ||= (values.SUPABASE_URL ?? "").trim();
+      key ||= (values.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+    } catch {
+      /* reported below */
+    }
+  }
+  url = url.replace(/\/+$/, "");
+  if (!url || !key) {
+    console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required: set them or put them in /etc/az-wa/az-wa.env (or AZWA_ENV_FILE).");
     process.exit(78);
   }
   return { url, key };

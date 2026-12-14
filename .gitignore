@@ -51,9 +51,3 @@ coverage/
 *.sln
 *.sw?
 /storage/
-
-/.azwa-local-runtime/
-
-/_isolated_legacy/build-artifacts/
-
-/_isolated_legacy/failed-builds/

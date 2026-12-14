@@ -4,7 +4,6 @@
  * Idempotent (existing folders are fine). Folders are also created automatically the first time
  * a number receives media; this script just pre-creates them for every number you already have.
  *
- *   set -a; source /etc/az-wa/az-wa.env; set +a      # only the Supabase variables are needed
  *   node scripts/create-number-folders.mjs            # dry run
  *   node scripts/create-number-folders.mjs --apply
  */

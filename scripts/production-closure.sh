@@ -11,7 +11,7 @@ command -v bun >/dev/null || { echo 'FAIL: Bun is not installed'; exit 1; }
 [ "$(bun --version)" = "$(node -p "require('./package.json').packageManager.split('@')[1]")" ] || { echo 'FAIL: Bun runtime version does not match pinned packageManager'; exit 1; }
 phase="lockfile install"; bun install --frozen-lockfile
 phase="production preflight"; node scripts/production-preflight.mjs
-phase="existing regression tests"; bun run test:guards; bun run test:design; bun run test:integration; bun run test:security
+phase="existing regression tests"; bun run test:guards; bun run test:design; bun run test:integration; bun run test:security; bun run test:storage
 phase="route inventory before build"; bun run test:routes
 phase="build"; NITRO_PRESET=node-server bun run build
 test -s .output/server/index.mjs || { echo 'FAIL: Nitro server artifact missing or empty'; exit 1; }

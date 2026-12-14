@@ -29,10 +29,15 @@ Meta tokens, App Secret and Verify Token were already in Vault (Meta App page). 
 **no longer read from the environment** (`META_SYSTEM_USER_TOKEN`, `META_APP_ID`,
 `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` can be deleted from the env file).
 
+## How the scripts reach Supabase
+`scripts/*.mjs` need no `source`: they take `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the
+process environment if set, otherwise read **only those two keys** from `/etc/az-wa/az-wa.env`
+(override the path with `AZWA_ENV_FILE`). Nothing else in that file is loaded into your shell.
+(`deploy.sh` still sources the file because the build bakes in the `VITE_SUPABASE_*` values.)
+
 ## First-time load (run on the server)
 ```bash
 cd /opt/apps/az-wa
-set -a; source /etc/az-wa/az-wa.env; set +a
 node scripts/push-env-to-supabase.mjs            # dry run: lists what would move, prints no values
 node scripts/push-env-to-supabase.mjs --apply    # stores plain values + encrypts secrets in Vault
 node scripts/check-runtime-settings.mjs          # confirms the required keys exist (names only)

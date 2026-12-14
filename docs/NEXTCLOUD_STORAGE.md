@@ -21,7 +21,6 @@ see [RUNTIME_SETTINGS.md](RUNTIME_SETTINGS.md). `MINIO_*` variables are not read
 
 ## 4. Move existing files (627 rows on local disk)
 ```
-set -a; source /etc/az-wa/az-wa.env; set +a      # only the Supabase variables are needed
 node scripts/migrate-local-to-nextcloud.mjs                  # dry run, changes nothing
 node scripts/migrate-local-to-nextcloud.mjs --apply --limit 5
 node scripts/migrate-local-to-nextcloud.mjs --apply
@@ -35,7 +34,6 @@ New media is stored under `AzWA/media/<number>/<year>/<month>/<type>/<id>.<ext>`
 is the digits of the display number (`+20 10 92750351` → `201092750351`). Folders are created
 automatically the first time a number receives media. To pre-create them for every existing number:
 ```
-set -a; source /etc/az-wa/az-wa.env; set +a
 node scripts/create-number-folders.mjs            # dry run
 node scripts/create-number-folders.mjs --apply    # also creates AzWA/media/unassigned
 ```
