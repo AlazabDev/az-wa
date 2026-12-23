@@ -56,6 +56,8 @@ async function loadAppRuntime(organizationId: string) {
     .maybeSingle();
   if (endpointError || !endpoint)
     throw new Error("No active Meta WhatsApp webhook endpoint configured");
+  if (endpoint.url !== META_WEBHOOK_CALLBACK_URL)
+    throw new Error("Meta webhook must use the registered production callback");
 
   const { data: credential, error: credentialError } = await db
     .from("meta_credentials")
@@ -85,7 +87,7 @@ async function loadAppRuntime(organizationId: string) {
   return {
     appInternalId: String(app.id),
     metaAppId: String(app.meta_app_id),
-    callbackUrl: String(endpoint.url || META_WEBHOOK_CALLBACK_URL),
+    callbackUrl: META_WEBHOOK_CALLBACK_URL,
     verifyToken: String(secretRow.verify_token),
     token: String(appAccessToken),
   };
@@ -239,3 +241,4 @@ export async function linkAllWabasToWebhook(organizationId: string) {
   }
   return { linked: results.filter((r) => r.ok).length, total: results.length, results };
 }
+
