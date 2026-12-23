@@ -108,12 +108,36 @@ export const sendTextMessage = createServerFn({ method: "POST" })
         }
         verifiedContactId = data.contactId;
       } else {
-        const { data: canManageUsers, error: adminPermissionError } = await context.supabase.rpc(
-          "azwa_has_org_permission",
-          { p_org_id: number.organization_id, p_permission: "users.manage" },
-        );
-        if (adminPermissionError || !canManageUsers) {
-          throw new Error("Only organization administrators may message a new recipient");
+        // Compose by number remains available, but only for a unique existing
+        // organization contact. Never accept a raw destination by admin role alone.
+        const addresses = [recipient, `+${recipient}`];
+        const { data: channel, error: channelError } = await supabaseRuntimeAdmin
+          .from("contact_channels")
+          .select("contact_id")
+          .eq("organization_id", number.organization_id)
+          .eq("channel_type", "whatsapp")
+          .in("address", addresses)
+          .maybeSingle();
+        if (channelError) throw new Error("Unable to verify a unique recipient contact");
+        if (channel?.contact_id) {
+          const { data: contact, error: contactError } = await supabaseRuntimeAdmin
+            .from("contacts")
+            .select("id")
+            .eq("id", channel.contact_id)
+            .eq("organization_id", number.organization_id)
+            .maybeSingle();
+          if (contactError || !contact) throw new Error("Recipient contact is unavailable");
+          verifiedContactId = contact.id;
+        } else {
+          const { data: contact, error: contactError } = await supabaseRuntimeAdmin
+            .from("contacts")
+            .select("id")
+            .eq("organization_id", number.organization_id)
+            .in("phone", addresses)
+            .maybeSingle();
+          if (contactError || !contact)
+            throw new Error("Recipient must be an existing contact in this organization");
+          verifiedContactId = contact.id;
         }
       }
     }
@@ -206,3 +230,4 @@ export const sendTextMessage = createServerFn({ method: "POST" })
       numberId: data.numberId,
     };
   });
+
