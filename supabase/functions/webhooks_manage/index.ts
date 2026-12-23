@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { assertPublicWebhookUrl } from "../_shared/ssrf.ts";
+import { assertPublicWebhookUrl, isTrustedWebhookTestUrl } from "../_shared/ssrf.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,6 +128,10 @@ Deno.serve(async (req) => {
 
         if (!ep) return json({ error: "Endpoint not found" }, 404);
 
+        // Only deployment operators can approve the exact destination of a test.
+        if (!isTrustedWebhookTestUrl(ep.url, Deno.env.get("AZWA_TRUSTED_WEBHOOK_TEST_URLS"))) {
+          return json({ error: "Webhook test destination is not approved" }, 403);
+        }
         const destination = await assertPublicWebhookUrl(ep.url);
         if (!destination.ok) return json({ error: "Webhook destination is not allowed" }, 400);
 
@@ -141,12 +145,13 @@ Deno.serve(async (req) => {
           const response = await fetch(ep.url, {
             method: "POST",
             redirect: "error",
+            signal: AbortSignal.timeout(10_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(testPayload),
           });
 
           const statusCode = response.status;
-          await response.text(); // consume body
+          await response.body?.cancel();
 
           // Record delivery
           await serviceClient.from("webhook_deliveries").insert({
@@ -201,3 +206,4 @@ Deno.serve(async (req) => {
     return json({ error: err.message }, 500);
   }
 });
+

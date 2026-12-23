@@ -17,6 +17,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
 import { getAuthenticatedUser, hasTenantRole } from "../_shared/access-control.ts";
+import { validateBroadcastBindings, resolveBroadcastText } from "../_shared/broadcast-bindings.ts";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -115,6 +116,12 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
   }
 
+  try {
+    validateBroadcastBindings(template.components, paramMapping);
+  } catch {
+    return new Response(JSON.stringify({ error: "Template parameters must reference authorized contact fields" }), { status: 400 });
+  }
+
   const supabase = makeSupabase();
   const token = requireMetaAccessToken();
 
@@ -148,6 +155,10 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: "Broadcast not found" }), { status: 404 });
       }
       broadcast = data as BroadcastRecord;
+      if (broadcast.wa_number_id !== waNumberId || broadcast.phone_number_id !== phoneNumberId ||
+          broadcast.template_name !== template.name || broadcast.template_language !== template.language) {
+        return new Response(JSON.stringify({ error: "Broadcast does not match the approved sender and template" }), { status: 403 });
+      }
 
       await supabase.from("broadcasts").update({ status: "running" }).eq("id", broadcastId);
     } else {
@@ -343,20 +354,8 @@ function buildTemplateComponents(
     ...comp,
     parameters: comp.parameters?.map((param) => ({
       ...param,
-      text: param.text ? interpolate(param.text, contact, paramMapping) : param.text,
+      text: param.text ? resolveBroadcastText(param.text, contact, paramMapping) : param.text,
     })),
   }));
 }
 
-function interpolate(text: string, contact: Contact, paramMapping: Record<string, string>): string {
-  return text
-    .replace(/\{\{contact\.name\}\}/g, contact.display_name ?? "عزيزي العميل")
-    .replace(/\{\{contact\.phone\}\}/g, contact.phone_e164)
-    .replace(/\{\{([^}]+)\}\}/g, (_, key) => {
-      // ابحث في paramMapping أولاً
-      if (paramMapping[key]) return paramMapping[key];
-      // ثم في contact.metadata
-      if (contact.metadata?.[key]) return contact.metadata[key];
-      return `{{${key}}}`;
-    });
-}

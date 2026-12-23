@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { META_WEBHOOK_CALLBACK_URL } from "./public-config";
 
 export type WebhookEndpointRow = {
   id: string;

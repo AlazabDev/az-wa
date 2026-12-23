@@ -67,8 +67,8 @@ test('broadcast and arbitrary-number messaging require elevated tenant access', 
   assert.match(broadcast, /sender\.phone_number_id !== phoneNumberId/);
 
   const sender = read('supabase/functions/wa-send/index.ts');
-  assert.match(sender, /existingContact && member\.role !== "admin"/);
-  assert.match(sender, /Only tenant administrators may send to a new recipient/);
+  assert.match(sender, /if \(!existingContact\)/);
+  assert.match(sender, /Recipient must be an existing contact in this tenant/);
 });
 
 test('selected image and webhook URL fetches reject private destinations and redirects', () => {
@@ -81,7 +81,7 @@ test('selected image and webhook URL fetches reject private destinations and red
 
   const upload = read('supabase/functions/seafile_upload/index.ts');
   assert.match(upload, /assertPublicWebhookUrl\(String\(file_url\)\)/);
-  assert.match(upload, /fetch\(String\(file_url\), \{ redirect: "error" \}\)/);
+  assert.match(upload, /fetch\(String\(file_url\), \{ redirect: "error", signal: AbortSignal\.timeout/);
 
   const webhookAdmin = read('supabase/functions/webhooks_manage/index.ts');
   assert.match(webhookAdmin, /assertPublicWebhookUrl\(ep\.url\)/);
@@ -190,10 +190,10 @@ test('invalid media deletion modes cannot reach hard deletion', () => {
 test('new direct WhatsApp recipients require a matching contact or admin permission', () => {
   const messaging = read('src/lib/meta/messaging.functions.ts');
   assert.match(messaging, /Recipient does not match the selected contact/);
-  assert.match(messaging, /p_permission: "users\.manage"/);
+  assert.match(messaging, /Recipient must be an existing contact in this organization/);
 
   const sender = read('supabase/functions/wa-send/index.ts');
-  assert.match(sender, /if \(!existingContact && member\.role !== "admin"\)/);
+  assert.match(sender, /if \(!existingContact\)/);
 });
 
 test('chatbot regex matching rejects nested repetition and bounds incoming text', () => {
@@ -257,3 +257,4 @@ test('Meta webhook challenge generation uses a defined unpredictable value', () 
   assert.match(source, /const challenge = randomUUID\(\)/);
   assert.match(source, /target\.searchParams\.set\("hub\.challenge", challenge\)/);
 });
+
