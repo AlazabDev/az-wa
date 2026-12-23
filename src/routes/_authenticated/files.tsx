@@ -230,6 +230,7 @@ function FilesPage() {
         ...current,
         [file.id]: { url: result.url, isPublic: result.isPublic },
       }));
+      await query.refetch();
       toast.success(result.isPublic ? "الرابط العام جاهز" : "الرابط مؤقت وصالح لمدة 15 دقيقة");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر إنشاء رابط الملف");
@@ -239,7 +240,9 @@ function FilesPage() {
   }
 
   async function copyFileLink(file: StoredFile) {
-    const existing = fileLinks[file.id];
+    const existing = file.publicUrl
+      ? { url: file.publicUrl, isPublic: true }
+      : file.storageProvider === "nextcloud" ? undefined : fileLinks[file.id];
     if (!existing) return;
     try {
       await navigator.clipboard.writeText(existing.url);
@@ -405,6 +408,9 @@ function FilesPage() {
                   {files.map((file) => {
                     const canDownload =
                       file.downloadStatus === "downloaded" && Boolean(file.storagePath);
+                    const link = file.publicUrl
+                      ? { url: file.publicUrl, isPublic: true }
+                      : file.storageProvider === "nextcloud" ? undefined : fileLinks[file.id];
                     const canRetry =
                       file.downloadStatus !== "downloaded" && file.downloadStatus !== "downloading";
                     return (
@@ -468,20 +474,20 @@ function FilesPage() {
                           >
                             {file.storagePath ?? "غير محفوظ بعد"}
                           </div>
-                          {fileLinks[file.id] ? (
+                          {link ? (
                             <div className="mt-2 max-w-[260px]">
                               <a
-                                href={fileLinks[file.id]?.url ?? ""}
+                                href={link?.url ?? ""}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="block truncate text-xs text-primary underline underline-offset-2"
-                                title={fileLinks[file.id]?.url ?? ""}
+                                title={link?.url ?? ""}
                                 dir="ltr"
                               >
-                                {fileLinks[file.id]?.url ?? ""}
+                                {link?.url ?? ""}
                               </a>
                               <span className="text-[10px] text-muted-foreground">
-                                {fileLinks[file.id]?.isPublic ? "رابط عام" : "رابط مؤقت · 15 دقيقة"}
+                                {link?.isPublic ? "رابط عام" : "رابط مؤقت · 15 دقيقة"}
                               </span>
                             </div>
                           ) : null}
@@ -499,9 +505,9 @@ function FilesPage() {
                               ) : (
                                 <Link2 className="ml-1.5 size-3.5" />
                               )}
-                              {fileLinks[file.id] ? "تحديث الرابط" : "إظهار الرابط"}
+                              {link ? "تحديث الرابط" : "إظهار الرابط"}
                             </Button>
-                            {fileLinks[file.id] ? (
+                            {link ? (
                               <Button
                                 size="sm"
                                 variant="outline"
