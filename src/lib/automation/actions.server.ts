@@ -322,48 +322,13 @@ async function callWebhookAction(
     message_id: ctx.messageId,
   };
 
-  const { data: delivery } = await supabaseAdmin
-    .from("outgoing_webhook_deliveries")
-    .insert({
-      organization_id: ctx.organizationId,
-      outgoing_webhook_id: webhook.id,
-      event_type: `automation.${ctx.triggerType}`,
-      payload,
-      status: "sending",
-      attempt: 1,
-    })
-    .select("id")
-    .single();
-  const deliveryId = delivery?.id;
-  if (!deliveryId)
-    return { type: action.type, ok: false, detail: "unable to record webhook delivery" };
-
   try {
-    const res = await fetch(webhook.target_url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const excerpt = (await res.text().catch(() => "")).slice(0, 500);
-    await supabaseAdmin
-      .from("outgoing_webhook_deliveries")
-      .update({
-        status: res.ok ? "delivered" : "failed",
-        http_status: res.status,
-        response_excerpt: excerpt,
-        delivered_at: res.ok ? new Date().toISOString() : null,
-      })
-      .eq("id", deliveryId);
-    return res.ok
-      ? { type: action.type, ok: true }
-      : { type: action.type, ok: false, detail: `HTTP ${res.status}` };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "network error";
-    await supabaseAdmin
-      .from("outgoing_webhook_deliveries")
-      .update({ status: "failed", response_excerpt: message })
-      .eq("id", deliveryId);
-    return { type: action.type, ok: false, detail: message };
+    const { enqueueWebhook } = await import("@/lib/webhooks/outgoing-worker.server");
+    await enqueueWebhook({ organizationId: ctx.organizationId, endpointId: webhook.id,
+      eventType: "automation." + ctx.triggerType, data: payload });
+    return { type: action.type, ok: true, detail: "webhook queued" };
+  } catch {
+    return { type: action.type, ok: false, detail: "unable to queue webhook delivery" };
   }
 }
 
