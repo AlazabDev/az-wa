@@ -191,7 +191,7 @@ export const listStoredFiles = createServerFn({ method: "POST" })
     const files: StoredFile[] = await Promise.all(
       (mediaResult.data ?? []).map(async (row) => {
         const meta = (row.metadata ?? {}) as Record<string, unknown>;
-        const token = meta.public_token;
+        const token = meta["public_token"];
         const publicUrl =
           row.download_status === "downloaded" &&
           row.storage_provider === "nextcloud" &&
