@@ -45,18 +45,23 @@ import { isIP } from 'node:net';
 // ------------------------------------------------------------
 
 /** The four octets of a strict dotted-quad IPv4 literal, else null. */
-function parseIPv4(ip: string): number[] | null {
+type IPv4Octets = [number, number, number, number];
+
+function parseIPv4(ip: string): IPv4Octets | null {
   const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (!m) return null;
-  const octets = m.slice(1, 5).map(Number);
-  return octets.every((o) => o <= 255) ? octets : null;
+  const octets: IPv4Octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  return octets.every((o) => Number.isInteger(o) && o >= 0 && o <= 255) ? octets : null;
 }
 
 /**
  * True for any IPv4 address outside global unicast — RFC 6890
  * special-purpose space, not just the three RFC 1918 ranges.
  */
-function isReservedIPv4([a, b, c]: number[]): boolean {
+function isReservedIPv4(octets: number[]): boolean {
+  const [a, b, c, d] = octets;
+  if (octets.length !== 4 || a === undefined || b === undefined || c === undefined || d === undefined ||
+      !octets.every((o) => Number.isInteger(o) && o >= 0 && o <= 255)) return true;
   if (a === 0) return true; // 0.0.0.0/8 "this host"
   if (a === 10) return true; // private
   if (a === 127) return true; // loopback
@@ -82,7 +87,7 @@ function isReservedIPv4([a, b, c]: number[]): boolean {
  * address bytes are what get classified.
  */
 function parseIPv6(ip: string): number[] | null {
-  const addr = ip.split('%')[0];
+  const addr = ip.split('%')[0] ?? '';
   if (addr.length === 0) return null;
 
   const halves = addr.split('::');
@@ -92,8 +97,7 @@ function parseIPv6(ip: string): number[] | null {
     if (part === '') return [];
     const out: number[][] = [];
     const chunks = part.split(':');
-    for (let i = 0; i < chunks.length; i++) {
-      const chunk = chunks[i];
+    for (const [i, chunk] of chunks.entries()) {
       // A dotted-quad tail occupies the last two groups.
       if (i === chunks.length - 1 && chunk.includes('.')) {
         const v4 = parseIPv4(chunk);
@@ -108,8 +112,10 @@ function parseIPv6(ip: string): number[] | null {
     return out;
   };
 
-  const head = groupsOf(halves[0]);
-  const tail = halves.length === 2 ? groupsOf(halves[1]) : [];
+  const [first, second] = halves;
+  if (first === undefined) return null;
+  const head = groupsOf(first);
+  const tail = second !== undefined ? groupsOf(second) : [];
   if (!head || !tail) return null;
 
   if (halves.length === 1) {
@@ -123,10 +129,15 @@ function parseIPv6(ip: string): number[] | null {
 
 /** True for any IPv6 address outside global unicast. */
 function isReservedIPv6(b: number[]): boolean {
+  const [first, second, third, fourth] = b;
+  const last = b[15];
+  if (b.length !== 16 || first === undefined || second === undefined || third === undefined ||
+      fourth === undefined || last === undefined ||
+      !b.every((o) => Number.isInteger(o) && o >= 0 && o <= 255)) return true;
   const zerosThrough = (n: number) => b.slice(0, n).every((x) => x === 0);
 
   // ::/128 unspecified and ::1/128 loopback.
-  if (zerosThrough(15) && b[15] <= 1) return true;
+  if (zerosThrough(15) && last <= 1) return true;
 
   // IPv4-mapped ::ffff:0:0/96 — classify the address it actually names.
   if (zerosThrough(10) && b[10] === 0xff && b[11] === 0xff) {
@@ -141,33 +152,33 @@ function isReservedIPv6(b: number[]): boolean {
   // local-use 64:ff9b:1::/48. RFC 6052 allows the embedded IPv4 at
   // several offsets, so block the whole prefix rather than guessing
   // which one is in play.
-  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) {
+  if (first === 0x00 && second === 0x64 && third === 0xff && fourth === 0x9b) {
     return true;
   }
 
   // 6to4 2002::/16 — the embedded IPv4 is bits 16..47, and that is the
   // address the packet ends up at.
-  if (b[0] === 0x20 && b[1] === 0x02) {
+  if (first === 0x20 && second === 0x02) {
     return isReservedIPv4(b.slice(2, 6));
   }
 
-  if (b[0] === 0x20 && b[1] === 0x01) {
+  if (first === 0x20 && second === 0x01) {
     // Teredo 2001::/32 always embeds a client IPv4 (bit-inverted) and
     // is deprecated; block the prefix outright.
-    if (b[2] === 0x00 && b[3] === 0x00) return true;
+    if (third === 0x00 && fourth === 0x00) return true;
     // ORCHID 2001:10::/28 and 2001:20::/28 — non-routed identifiers.
-    if (b[2] === 0x00 && ((b[3] & 0xf0) === 0x10 || (b[3] & 0xf0) === 0x20)) {
+    if (third === 0x00 && ((fourth & 0xf0) === 0x10 || (fourth & 0xf0) === 0x20)) {
       return true;
     }
     // 2001:db8::/32 documentation.
-    if (b[2] === 0x0d && b[3] === 0xb8) return true;
+    if (third === 0x0d && fourth === 0xb8) return true;
   }
 
-  if (b[0] === 0xfe && (b[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
-  if ((b[0] & 0xfe) === 0xfc) return true; // fc00::/7 ULA
-  if (b[0] === 0xff) return true; // ff00::/8 multicast
+  if (first === 0xfe && (second & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if ((first & 0xfe) === 0xfc) return true; // fc00::/7 ULA
+  if (first === 0xff) return true; // ff00::/8 multicast
   // 100::/64 discard-only.
-  if (b[0] === 0x01 && b.slice(1, 8).every((x) => x === 0)) return true;
+  if (first === 0x01 && b.slice(1, 8).every((x) => x === 0)) return true;
 
   return false;
 }
