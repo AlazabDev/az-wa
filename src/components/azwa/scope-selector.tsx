@@ -177,9 +177,6 @@ export function ScopeSelector() {
                 <SelectItem key={w.id} value={`waba:${w.id}`}>
                   <div className="flex flex-col gap-0.5 py-0.5 text-right">
                     <span className="font-medium text-sm">{w.name?.trim() || "حساب واتساب"}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground" dir="ltr">
-                      ID: {w.meta_waba_id}
-                    </span>
                   </div>
                 </SelectItem>
               ))}
