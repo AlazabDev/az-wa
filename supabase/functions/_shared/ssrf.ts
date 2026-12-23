@@ -108,3 +108,21 @@ export async function assertPublicWebhookUrl(rawUrl: string): Promise<SsrfCheck>
 
   return { ok: true };
 }
+
+
+/** Only server-approved exact destinations may be used for administrator test requests. */
+export function isTrustedWebhookTestUrl(rawUrl: string, configuredUrls: string | undefined): boolean {
+  const validate = (raw: string): string | null => {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || url.username || url.password ||
+          url.port || url.search || url.hash) return null;
+      return url.href === raw ? url.href : null;
+    } catch {
+      return null;
+    }
+  };
+  const target = validate(rawUrl);
+  if (!target || !configuredUrls) return false;
+  return configuredUrls.split(",").map(url => validate(url.trim())).includes(target);
+}
