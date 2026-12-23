@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { META_WEBHOOK_CALLBACK_URL } from "./public-config";
 
 export type WebhookEndpointRow = {
   id: string;
@@ -337,6 +338,9 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       "webhooks.manage",
     );
     const endpoint = await loadEndpointForOrg(data.endpointId, organizationId);
+    if (endpoint.url !== META_WEBHOOK_CALLBACK_URL) {
+      throw new Error("Webhook challenge is limited to the registered production callback");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: secrets, error: secretError } = await supabaseAdmin.rpc(
       "backend_list_webhook_secrets",
@@ -348,25 +352,8 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
     if (!secret?.verify_token) throw new Error("Verify token is not configured");
     const challenge = randomUUID();
 
-    const target = new URL(String(endpoint.url));
-    if (target.protocol !== "https:") {
-      throw new Error("Webhook endpoint must use secure HTTPS protocol");
-    }
-
-    // التحقق من أن الوجهة خارجية عامة وليست شبكة داخلية (SSRF Protection)
-    const hostname = target.hostname.toLowerCase();
-    const isPrivateOrLocal =
-      hostname === "localhost" ||
-      hostname.endsWith(".local") ||
-      hostname.endsWith(".internal") ||
-      /^127\./.test(hostname) ||
-      /^10\./.test(hostname) ||
-      /^192\.168\./.test(hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname);
-
-    if (isPrivateOrLocal) {
-      throw new Error("Requests to internal or private IP ranges are strictly blocked.");
-    }
+    // Never construct a secret-bearing request from a tenant-controlled URL.
+    const target = new URL(META_WEBHOOK_CALLBACK_URL);
 
     target.searchParams.set("hub.mode", "subscribe");
     target.searchParams.set("hub.verify_token", secret.verify_token);
@@ -384,8 +371,8 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       detail = ok
         ? `HTTP ${response.status} · challenge matched`
         : `HTTP ${response.status} · challenge ${body === challenge ? "matched" : "mismatch"}`;
-    } catch (error) {
-      detail = error instanceof Error ? error.message : "Webhook challenge failed";
+    } catch {
+      detail = "Webhook challenge failed";
     }
 
     const now = new Date().toISOString();
@@ -422,3 +409,4 @@ export const testStorageConnectivity = createServerFn({ method: "POST" })
     const { checkNextcloudConnection } = await import("@/lib/storage/nextcloud.server");
     return checkNextcloudConnection();
   });
+
