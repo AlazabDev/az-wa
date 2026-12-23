@@ -21,6 +21,7 @@ export type StoredFile = {
   storageProvider: string | null;
   storageBucket: string | null;
   storagePath: string | null;
+  publicUrl: string | null;
   lastError: string | null;
   numberId: string | null;
   numberLabel: string;
@@ -123,7 +124,7 @@ export const listStoredFiles = createServerFn({ method: "POST" })
     let mediaQuery = supabaseAdmin
       .from("media")
       .select(
-        "id, created_at, received_at, stored_at, media_type, mime_type, filename, file_size, download_status, storage_provider, storage_bucket, storage_path, last_error, whatsapp_number_id",
+        "id, created_at, received_at, stored_at, media_type, mime_type, filename, file_size, download_status, storage_provider, storage_bucket, storage_path, last_error, whatsapp_number_id, metadata",
       )
       .eq("organization_id", organizationId);
 
@@ -186,25 +187,41 @@ export const listStoredFiles = createServerFn({ method: "POST" })
     }));
     const numberLabels = new Map(numbers.map((number) => [number.id, number.label]));
 
-    const files: StoredFile[] = (mediaResult.data ?? []).map((row) => ({
-      id: row.id,
-      createdAt: row.created_at,
-      receivedAt: row.received_at,
-      storedAt: row.stored_at,
-      mediaType: row.media_type,
-      mimeType: row.mime_type,
-      filename: row.filename,
-      fileSize: row.file_size,
-      downloadStatus: row.download_status,
-      storageProvider: row.storage_provider,
-      storageBucket: row.storage_bucket,
-      storagePath: row.storage_path,
-      lastError: row.last_error,
-      numberId: row.whatsapp_number_id,
-      numberLabel: row.whatsapp_number_id
-        ? (numberLabels.get(row.whatsapp_number_id) ?? "Unmapped number")
-        : "Unmapped number",
-    }));
+    const { publicFileUrl } = await import("@/lib/storage/local.server");
+    const files: StoredFile[] = await Promise.all(
+      (mediaResult.data ?? []).map(async (row) => {
+        const meta = (row.metadata ?? {}) as Record<string, unknown>;
+        const token = meta.public_token;
+        const publicUrl =
+          row.download_status === "downloaded" &&
+          row.storage_provider === "nextcloud" &&
+          row.storage_path &&
+          typeof token === "string" &&
+          /^[a-f0-9]{48}$/.test(token)
+            ? await publicFileUrl(token)
+            : null;
+        return {
+          id: row.id,
+          createdAt: row.created_at,
+          receivedAt: row.received_at,
+          storedAt: row.stored_at,
+          mediaType: row.media_type,
+          mimeType: row.mime_type,
+          filename: row.filename,
+          fileSize: row.file_size,
+          downloadStatus: row.download_status,
+          storageProvider: row.storage_provider,
+          storageBucket: row.storage_bucket,
+          storagePath: row.storage_path,
+          publicUrl,
+          lastError: row.last_error,
+          numberId: row.whatsapp_number_id,
+          numberLabel: row.whatsapp_number_id
+            ? (numberLabels.get(row.whatsapp_number_id) ?? "Unmapped number")
+            : "Unmapped number",
+        };
+      }),
+    );
 
     let bucket = "";
     try {
@@ -242,6 +259,7 @@ export const getStoredFileUrl = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (
       !media?.storage_path ||
+      media.download_status !== "downloaded" ||
       (media.storage_provider !== "nextcloud" && media.storage_provider !== "local")
     ) {
       throw new Error("This file is not stored yet");
@@ -250,12 +268,16 @@ export const getStoredFileUrl = createServerFn({ method: "POST" })
     const meta = (media.metadata ?? {}) as Record<string, unknown>;
     let token = typeof meta["public_token"] === "string" ? (meta["public_token"] as string) : "";
     const { newPublicToken, publicFileUrl } = await import("@/lib/storage/local.server");
-    if (!token) {
+    if (!/^[a-f0-9]{48}$/.test(token)) {
       token = newPublicToken();
-      await supabaseAdmin
+      const { data: saved, error: saveError } = await supabaseAdmin
         .from("media")
         .update({ metadata: { ...meta, public_token: token, public_url: await publicFileUrl(token) } })
-        .eq("id", media.id);
+        .eq("id", media.id)
+        .eq("organization_id", organizationId)
+        .select("id")
+        .single();
+      if (saveError || !saved) throw new Error("Could not persist public link");
     }
     return { url: await publicFileUrl(token), expiresIn: 0, isPublic: true };
   });

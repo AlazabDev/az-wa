@@ -30,6 +30,7 @@ import { toast } from "sonner";
 
 import { PageHeader, Panel } from "@/components/azwa/page-header";
 import { StatusBadge } from "@/components/azwa/status-badge";
+import { OutgoingWebhookHub } from "@/components/azwa/outgoing-webhook-hub";
 import { WebhookTrafficMonitor } from "@/components/azwa/webhook-traffic-monitor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,8 @@ import { META_WEBHOOK_CALLBACK_URL, META_WEBHOOK_INTERNAL_PATH } from "@/lib/met
 import {
   deleteWebhookEndpoint,
   loadWebhookAdminContext,
+  loadNextcloudNotificationStatus,
+  toggleNextcloudNotifications,
   reconcileMetaWebhook,
   setWebhookEndpointStatus,
   testStorageConnectivity,
@@ -721,6 +724,64 @@ function EndpointCard({
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
+function NextcloudNotificationCard() {
+  const load = useServerFn(loadNextcloudNotificationStatus);
+  const toggle = useServerFn(toggleNextcloudNotifications);
+  const query = useQuery({
+    queryKey: ["nextcloud-notification-status"],
+    queryFn: () => load({ data: {} }),
+    refetchInterval: 30_000,
+  });
+  const [busy, setBusy] = useState(false);
+  const status = query.data;
+  const endpoint = "https://wa.alazab.com/api/public/notify/nextcloud";
+  async function change(enabled: boolean) {
+    setBusy(true);
+    try {
+      await toggle({ data: { enabled } });
+      await query.refetch();
+      toast.success(enabled ? "تم تفعيل استقبال إشعارات Nextcloud" : "تم إيقاف الإشعارات");
+    } catch {
+      toast.error("تعذر تعديل حالة الإشعارات");
+    } finally { setBusy(false); }
+  }
+  return (
+    <section dir="rtl" className="space-y-4 rounded-xl border bg-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Nextcloud — إشعارات واتساب</h2>
+          <p className="text-xs text-muted-foreground">تحويل أحداث الملفات إلى إشعار واتساب بالقالب المعتمد azcloud_notification.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>فحص الإعدادات</Button>
+          {status?.canManage && <Button size="sm" disabled={busy || (!status.enabled && (!status.secretConfigured || !status.destinationReady))}
+             onClick={() => void change(!status.enabled)}>{status.enabled ? "إيقاف" : "تفعيل"}</Button>}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          ["مفتاح الاستقبال في Vault", status?.secretConfigured],
+          ["رقم الإرسال والمستلم والقالب", status?.destinationReady],
+          ["استقبال الإشعارات", status?.enabled],
+        ].map(([label, ok]) => (
+          <div className="rounded-lg border p-3" key={String(label)}>
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <div className="mt-2 flex items-center gap-2 text-sm"><StatusDot ok={typeof ok === "boolean" ? ok : null} />
+              {ok === undefined ? "غير متحقق" : ok ? "جاهز" : "غير نشط / غير جاهز"}</div>
+          </div>
+        ))}
+      </div>
+      {query.isError && <p role="alert" className="text-sm text-destructive">لم يتم تحميل إعدادات الإشعارات.</p>}
+      <div className="rounded-lg border p-3 text-sm">
+        <p>رابط الاستقبال (POST)</p>
+        <div dir="ltr" className="flex items-center gap-2"><code className="break-all text-xs">{endpoint}</code><CopyButton value={endpoint} /></div>
+        <p className="mt-2 text-xs text-muted-foreground">Header: x-notify-secret · لا يوضع المفتاح في الرابط. التفعيل لا يسجل المستمع في Nextcloud تلقائيًا.</p>
+      </div>
+      <p className="text-xs text-muted-foreground">الأحداث المدعومة: إنشاء ملف، تحديثه، حذفه، إعادة تسميته. يتم استثناء مسار أرشيف واتساب لتجنب تكرار الإشعارات.</p>
+    </section>
+  );
+}
+
 function WebhooksPage() {
   const queryClient = useQueryClient();
   const { data: metaApps = [] } = useMetaApps();
@@ -733,6 +794,7 @@ function WebhooksPage() {
   const [editing, setEditing] = useState<WebhookEndpointRow | null>(null);
   const [reconciling, setReconciling] = useState(false);
   const [testingStorage, setTestingStorage] = useState(false);
+  const [storageReachable, setStorageReachable] = useState<boolean | null>(null);
   const [search, setSearch] = useState("");
 
   const {
@@ -768,10 +830,12 @@ function WebhooksPage() {
     setTestingStorage(true);
     try {
       const result = await doTestStorage({ data: {} });
+      setStorageReachable(result.ok);
       if (result.ok) toast.success(`Nextcloud connected: ${result.detail}`);
       else toast.error(`Nextcloud connection failed: ${result.detail}`);
       await refetch();
     } catch (err) {
+      setStorageReachable(false);
       toast.error(err instanceof Error ? err.message : "Storage test failed");
     } finally {
       setTestingStorage(false);
@@ -785,7 +849,7 @@ function WebhooksPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Webhooks"
+        title="Webhook Center"
         description="Manage Meta webhook endpoints, verify tokens, app secrets, and Nextcloud media storage. Secrets never leave the server."
         actions={
           <div className="flex items-center gap-2">
@@ -847,8 +911,10 @@ function WebhooksPage() {
 
       {/* Nextcloud storage */}
       {ctx ? (
-        <StorageStatusCard storage={ctx.storage} onTest={handleTestStorage} testing={testingStorage} />
+        <StorageStatusCard storage={{ ...ctx.storage, endpointReachable: storageReachable }} onTest={handleTestStorage} testing={testingStorage} />
       ) : null}
+
+      <NextcloudNotificationCard />
 
       {/* Endpoint management */}
       <section>
@@ -909,6 +975,7 @@ function WebhooksPage() {
       </section>
 
       {/* Live webhook monitoring */}
+      <OutgoingWebhookHub />
       <WebhookTrafficMonitor />
 
       {/* Dialogs */}

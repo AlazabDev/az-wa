@@ -7,6 +7,10 @@ export const Route = createFileRoute("/api/public/notify/$id")({
       POST: async ({ request, params }) => {
         try {
           const integrationId = params.id;
+          if (integrationId === "nextcloud") {
+            const { handleNextcloudNotify } = await import("@/lib/webhooks/nextcloud-notify.server");
+            return handleNextcloudNotify(request);
+          }
 
           // Basic secret verification via query param or header
           const url = new URL(request.url);

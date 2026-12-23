@@ -21,7 +21,6 @@ import {
   MAX_NEXTCLOUD_MEDIA_BYTES,
   NEXTCLOUD_PROVIDER,
   nextcloudConfigured,
-  nextcloudFolderLabel,
   putNextcloudObject,
 } from "@/lib/storage/nextcloud.server";
 
@@ -266,15 +265,12 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     filename: media.filename,
   });
 
-  const contentLengthHeader = binRes.headers.get("content-length");
-  const headerLength = contentLengthHeader ? Number(contentLengthHeader) : undefined;
-
   if (!(await nextcloudConfigured())) {
     await binRes.body.cancel();
     return fail("Nextcloud storage is not configured", null);
   }
 
-  let stored: { key: string; size: number };
+  let stored: Awaited<ReturnType<typeof putNextcloudObject>>;
   try {
     stored = await putNextcloudObject({
       key: object.key,
@@ -284,22 +280,27 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Nextcloud storage write failed", null);
   }
-  const contentLength = meta.file_size ?? stored.size ?? headerLength;
-  const uploaded = { key: stored.key, status: 200 };
-  const publicToken = newPublicToken();
-
+  if (typeof meta.file_size === "number" && meta.file_size !== stored.size) {
+    return fail("Media size mismatch", null);
+  }
   const currentMetadata = objectMetadata(media.metadata);
+  const previousToken = currentMetadata.public_token;
+  const publicToken =
+    typeof previousToken === "string" && /^[a-f0-9]{48}$/.test(previousToken)
+      ? previousToken
+      : newPublicToken();
+  const publicUrl = await publicFileUrl(publicToken);
 
-  await supabaseAdmin
+  const { data: saved, error: saveError } = await supabaseAdmin
     .from("media")
     .update({
       download_status: "downloaded",
       storage_provider: NEXTCLOUD_PROVIDER,
-      storage_bucket: await nextcloudFolderLabel(),
+      storage_bucket: stored.folder,
       storage_path: stored.key,
       mime_type: mime ?? null,
-      file_size: contentLength ?? 0,
-      sha256: meta.sha256 ?? null,
+      file_size: stored.size,
+      sha256: stored.sha256,
       stored_at: new Date().toISOString(),
       last_error: null,
       metadata: {
@@ -307,17 +308,23 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
         archive_folder: object.folder,
         archive_extension: object.extension,
         public_token: publicToken,
-        public_url: await publicFileUrl(publicToken),
+        public_url: publicUrl,
       },
     })
-    .eq("id", media.id);
+    .eq("id", media.id)
+    .eq("organization_id", media.organization_id)
+    .select("id")
+    .single();
+  if (saveError || !saved) {
+    return fail("Could not persist archived media and public link", null);
+  }
 
   await logAttempt(
     media.organization_id,
     media.id,
     attemptNo,
     "stored",
-    uploaded.status,
+    stored.status,
     null,
     startedAt,
   );
@@ -325,7 +332,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
   return {
     mediaId: media.id,
     status: "downloaded",
-    storagePath: uploaded.key,
+    storagePath: stored.key,
   };
 }
 

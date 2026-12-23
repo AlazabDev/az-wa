@@ -25,6 +25,8 @@ jobs:
         run: bun run audit
       - name: Vitest unit tests
         run: bun run test:unit
+      - name: Public media link regression
+        run: node --experimental-vm-modules --test scripts/public-media-links.test.mjs
       - name: Production preflight
         run: node scripts/production-preflight.mjs
       - name: Guard and toolchain tests
