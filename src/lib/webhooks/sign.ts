@@ -50,11 +50,11 @@ export function verifySignatureHeader(
       return [kv.slice(0, i).trim(), kv.slice(i + 1)];
     })
   );
-  const t = Number(parts.t);
+  const t = Number(parts['t']);
   // Normalize the presented signature: hex is case-insensitive and a
   // header may carry stray whitespace (e.g. `t=…, v1=…`), so lower-case
   // and trim before the constant-time compare.
-  const v1 = typeof parts.v1 === 'string' ? parts.v1.trim().toLowerCase() : '';
+  const v1 = typeof parts['v1'] === 'string' ? parts['v1'].trim().toLowerCase() : '';
   if (!Number.isFinite(t) || !v1) return false;
   if (Math.abs(nowSeconds - t) > toleranceSeconds) return false;
 
