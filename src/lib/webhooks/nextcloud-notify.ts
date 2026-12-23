@@ -24,15 +24,15 @@ function object(value: unknown): JsonObject | null {
 
 export function parseNextcloudNotification(value: unknown, archiveFolder: string, now = Date.now()) {
   const envelope = object(value);
-  const event = object(envelope?.event);
-  const timestamp = envelope?.time;
-  if (!event || typeof event.class !== "string" || typeof timestamp !== "number" ||
+  const event = object(envelope?.["event"]);
+  const timestamp = envelope?.["time"];
+  if (!event || typeof event["class"] !== "string" || typeof timestamp !== "number" ||
     !Number.isSafeInteger(timestamp) || timestamp > Math.floor(now / 1000) + 300 ||
     timestamp < Math.floor(now / 1000) - 86400) return null;
-  const eventClass = event.class as keyof typeof FILE_EVENTS;
+  const eventClass = event["class"] as keyof typeof FILE_EVENTS;
   if (!Object.hasOwn(FILE_EVENTS, eventClass)) return null;
-  const nodes = [object(event.node), object(event.source), object(event.target)].filter(Boolean);
-  const paths = nodes.map((node) => node?.path).filter((path): path is string => typeof path === "string" && path.length <= 4096);
+  const nodes = [object(event["node"]), object(event["source"]), object(event["target"])].filter(Boolean);
+  const paths = nodes.map((node) => node?.["path"]).filter((path): path is string => typeof path === "string" && path.length <= 4096);
   if (!paths.length) return null;
   const folder = archiveFolder.split("/").map((part) => part.trim()).filter(Boolean).join("/");
   const isArchive = (path: string) => {
@@ -44,9 +44,9 @@ export function parseNextcloudNotification(value: unknown, archiveFolder: string
   };
   // Prevent our own WhatsApp media archive creating a notification loop.
   if (paths.some(isArchive)) return null;
-  const user = object(envelope?.user);
+  const user = object(envelope?.["user"]);
   const canonical = JSON.stringify([eventClass, timestamp,
-    typeof user?.uid === "string" ? user.uid : null, nodes.map((node) => [node?.id ?? null, node?.path ?? null])]);
+    typeof user?.["uid"] === "string" ? user["uid"] : null, nodes.map((node) => [node?.["id"] ?? null, node?.["path"] ?? null])]);
   const idempotencyKey = "nextcloud:" + createHash("sha256").update(canonical).digest("hex");
   return {
     kind: FILE_EVENTS[eventClass],
