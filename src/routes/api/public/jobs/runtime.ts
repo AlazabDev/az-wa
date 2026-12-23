@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { drainOutgoingWebhookQueue } from "@/lib/webhooks/outgoing-worker.server";
 import { drainMediaQueue } from "@/lib/meta/media.server";
 import { drainMessageQueue } from "@/lib/meta/message-worker.server";
 import { drainWebhookQueue } from "@/lib/meta/webhook-worker.server";
@@ -39,6 +40,7 @@ async function runRuntimeWorkers(request: Request): Promise<Response> {
     const webhookResults = await drainWebhookQueue(webhookLimit, `${workerPrefix}-webhooks`);
     const messageResults = await drainMessageQueue(messageLimit, `${workerPrefix}-messages`);
     const mediaResults = await drainMediaQueue(mediaLimit);
+    const outgoingResults = await drainOutgoingWebhookQueue(parseLimit(url, "outgoing", 10), workerPrefix + "-outgoing");
 
     return Response.json({
       ok: true,
@@ -57,6 +59,7 @@ async function runRuntimeWorkers(request: Request): Promise<Response> {
         dead: messageResults.filter((result) => result.status === "dead").length,
         failed: messageResults.filter((result) => result.status === "failed").length,
       },
+      outgoing: { processed: outgoingResults.length, delivered: outgoingResults.filter((result) => result.status === "delivered").length },
       media: {
         processed: mediaResults.length,
         downloaded: mediaResults.filter((result) => result.status === "downloaded").length,
