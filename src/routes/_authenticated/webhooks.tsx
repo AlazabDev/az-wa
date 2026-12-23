@@ -30,6 +30,7 @@ import { toast } from "sonner";
 
 import { PageHeader, Panel } from "@/components/azwa/page-header";
 import { StatusBadge } from "@/components/azwa/status-badge";
+import { OutgoingWebhookHub } from "@/components/azwa/outgoing-webhook-hub";
 import { WebhookTrafficMonitor } from "@/components/azwa/webhook-traffic-monitor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -785,7 +786,7 @@ function WebhooksPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Webhooks"
+        title="Webhook Center"
         description="Manage Meta webhook endpoints, verify tokens, app secrets, and Nextcloud media storage. Secrets never leave the server."
         actions={
           <div className="flex items-center gap-2">
@@ -909,6 +910,7 @@ function WebhooksPage() {
       </section>
 
       {/* Live webhook monitoring */}
+      <OutgoingWebhookHub />
       <WebhookTrafficMonitor />
 
       {/* Dialogs */}
