@@ -337,6 +337,10 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       "webhooks.manage",
     );
     const endpoint = await loadEndpointForOrg(data.endpointId, organizationId);
+    const { META_WEBHOOK_CALLBACK_URL } = await import("./public-config");
+    if (endpoint.url !== META_WEBHOOK_CALLBACK_URL) {
+      throw new Error("Only the canonical AZ-WA Meta callback can be tested");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: secrets, error: secretError } = await supabaseAdmin.rpc(
       "backend_list_webhook_secrets",
@@ -348,7 +352,7 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
     if (!secret?.verify_token) throw new Error("Verify token is not configured");
     const challenge = randomUUID();
 
-    const target = new URL(String(endpoint.url));
+    const target = new URL(META_WEBHOOK_CALLBACK_URL);
     if (target.protocol !== "https:") {
       throw new Error("Webhook endpoint must use secure HTTPS protocol");
     }
@@ -384,8 +388,8 @@ export const testWebhookChallenge = createServerFn({ method: "POST" })
       detail = ok
         ? `HTTP ${response.status} · challenge matched`
         : `HTTP ${response.status} · challenge ${body === challenge ? "matched" : "mismatch"}`;
-    } catch (error) {
-      detail = error instanceof Error ? error.message : "Webhook challenge failed";
+    } catch {
+      detail = "Webhook challenge failed";
     }
 
     const now = new Date().toISOString();
