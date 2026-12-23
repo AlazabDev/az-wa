@@ -192,9 +192,6 @@ export function ScopeSelector() {
                 <SelectItem key={p.id} value={`business:${p.id}`}>
                   <div className="flex flex-col gap-0.5 py-0.5 text-right">
                     <span className="font-medium text-sm">{p.name || "محفظة تجارية"}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground" dir="ltr">
-                      ID: {p.meta_business_id}
-                    </span>
                   </div>
                 </SelectItem>
               ))}
