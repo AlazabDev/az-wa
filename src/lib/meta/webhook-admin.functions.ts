@@ -532,3 +532,29 @@ export const manageOutgoingWebhook = createServerFn({ method: "POST" })
     }
     return { ok: true as const };
   });
+
+export const loadNextcloudNotificationStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: Record<string, never>) => input)
+  .handler(async ({ context }) => {
+    const org = await requireOrganization(context as unknown as ServerContext, "webhooks.read");
+    const { readNextcloudNotifyStatus } = await import("@/lib/webhooks/nextcloud-notify.server");
+    const status = await readNextcloudNotifyStatus(org);
+    const permission = await (context as unknown as ServerContext).supabase.rpc(
+      "azwa_has_org_permission", { p_org_id: org, p_permission: "webhooks.manage" },
+    );
+    return { ...status, canManage: !permission.error && permission.data === true };
+  });
+
+export const toggleNextcloudNotifications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { enabled: boolean }) => {
+    if (!input || typeof input.enabled !== "boolean") throw new Error("Invalid notification status");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    const org = await requireOrganization(context as unknown as ServerContext, "webhooks.manage");
+    const { setNextcloudNotifyEnabled } = await import("@/lib/webhooks/nextcloud-notify.server");
+    await setNextcloudNotifyEnabled(org, data.enabled);
+    return { ok: true as const };
+  });
