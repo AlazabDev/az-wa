@@ -39,6 +39,18 @@ const HEADERS: Record<string, string> = {
 
 const SENSITIVE_FINANCE_OPERATION_IDS = new Set([
   "delete_journal_cats_id_format",
+  "put_expenses_id_format",
+  "put_incomes_id_format",
+  "delete_expenses_id_format",
+  "delete_incomes_id_format",
+  "delete_treasuries_id_format",
+  "post_charge_usage",
+  "post_credit_charge",
+  "post_purchase_debit_note",
+  "put_purchase_invoices_id_format",
+  "post_cost_center",
+  "put_cost_center_ID",
+  "get_v2_api_apps_manager_appId_entityKey_entityId_lock",
   "delete_journals_id_format",
   "get_bookings_convert_to_invoice_bookingId",
 ]);
@@ -169,6 +181,9 @@ async function invokeTool(name: string, args: Dict, request: Request): Promise<T
         ? "users.manage"
         : moduleName.startsWith("clients/") && method !== "GET"
           ? "contacts.manage"
+          : (moduleName.startsWith("hr/leave-application") ||
+             moduleName.startsWith("hr/organizational-structure/department")) && method !== "GET"
+            ? "users.manage"
           : moduleName.startsWith("hr/employee-asset/") && method !== "GET"
             ? "users.manage"
             : (moduleName.startsWith("multi-entity-request/") ||
@@ -286,3 +301,4 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return response(rpcError(null, -32603, "Internal error"), 500);
   }
 });
+

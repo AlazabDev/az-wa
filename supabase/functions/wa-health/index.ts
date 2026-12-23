@@ -3,9 +3,9 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { getAuthenticatedUser, getOrganizationIdBySlug, hasOrganizationPermission } from "../_shared/access-control.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const WA_TOKEN = Deno.env.get("WA_ACCESS_TOKEN") ?? Deno.env.get("WA_TOKEN") ?? "";
 const WA_VERSION = Deno.env.get("WA_API_VERSION") ?? "v21.0";
@@ -17,24 +17,21 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
-  const supabase = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: claims, error } = await supabase.auth.getClaims(authHeader.replace("Bearer ", ""));
-  if (error || !claims?.claims) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+  const organizationId = await getOrganizationIdBySlug("alazab-group");
+  if (!organizationId || !(await hasOrganizationPermission(user, organizationId, "health.read"))) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
-  const userId = claims.claims.sub;
+  const userId = user.userId;
 
   // Get user's tenant numbers
   const { data: tm } = await admin.from("tenant_members").select("tenant_id").eq("user_id", userId);
@@ -124,7 +121,8 @@ Deno.serve(async (req) => {
     }),
     {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     },
   );
 });
+

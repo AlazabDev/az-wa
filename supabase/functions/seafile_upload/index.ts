@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getMetaApiVersion, requireMetaAccessToken } from "../_shared/meta-env.ts";
 import { isTrustedServiceRequest } from "../_shared/access-control.ts";
 import { assertPublicWebhookUrl } from "../_shared/ssrf.ts";
+import { isSupportedWhatsAppMime, readMediaResponse } from "../_shared/media-limits.ts";
+import { fileMatchesMime } from "../_shared/file-signatures.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -57,6 +59,7 @@ Deno.serve(async (req) => {
 
     // Step 1: Download the file (from WA media API or direct URL)
     let fileBytes: Uint8Array;
+    let verifiedMime: string;
     let actualFileName = file_name || `media_${Date.now()}`;
 
     if (media_id) {
@@ -77,31 +80,44 @@ Deno.serve(async (req) => {
       // Download actual file
       const fileRes = await fetch(mediaInfo.url, {
         headers: { Authorization: `Bearer ${waAccessToken}` },
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!fileRes.ok) {
         return json({ error: "Failed to download media from Meta" }, 502);
       }
 
-      fileBytes = new Uint8Array(await fileRes.arrayBuffer());
+      verifiedMime = String(mediaInfo.mime_type || fileRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      fileBytes = await readMediaResponse(fileRes);
 
       // Generate file extension from mime
-      const ext = getExtFromMime(mime_type || mediaInfo.mime_type || "");
+      const ext = getExtFromMime(verifiedMime);
       if (!file_name) {
         actualFileName = `wa_${media_id.substring(0, 10)}_${Date.now()}${ext}`;
       }
     } else if (file_url) {
       const check = await assertPublicWebhookUrl(String(file_url));
       if (!check.ok) return json({ error: "File URL must be a public HTTPS address" }, 400);
-      const fileRes = await fetch(String(file_url), { redirect: "error" });
+      const fileRes = await fetch(String(file_url), { redirect: "error", signal: AbortSignal.timeout(30_000) });
       if (!fileRes.ok) {
         return json({ error: "Failed to download file from URL" }, 502);
       }
-      fileBytes = new Uint8Array(await fileRes.arrayBuffer());
+      verifiedMime = String(fileRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      fileBytes = await readMediaResponse(fileRes);
     } else {
       return json({ error: "media_id or file_url is required" }, 400);
     }
 
+    if (!isSupportedWhatsAppMime(verifiedMime) ||
+        (mime_type && String(mime_type).split(";")[0].trim().toLowerCase() !== verifiedMime) ||
+        !fileMatchesMime(fileBytes, verifiedMime)) {
+      return json({ error: "Unsupported or mismatched file type" }, 415);
+    }
+    if (typeof actualFileName !== "string" || !actualFileName || actualFileName.length > 255 ||
+        /[\/\\]/.test(actualFileName) || actualFileName === "." || actualFileName === "..") {
+      return json({ error: "Invalid file name" }, 400);
+    }
     // Step 2: Organize by tenant/year-month
     const now = new Date();
     const folderPath = `/whatsapp/${tenant_id.substring(0, 8)}/${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -141,7 +157,7 @@ Deno.serve(async (req) => {
     const formData = new FormData();
     formData.append(
       "file",
-      new Blob([fileBytes], { type: mime_type || "application/octet-stream" }),
+      new Blob([fileBytes], { type: verifiedMime }),
       actualFileName,
     );
     formData.append("parent_dir", folderPath);
@@ -192,7 +208,7 @@ Deno.serve(async (req) => {
         file_name: actualFileName,
         seafile_path: seafilePath,
         size_bytes: fileBytes.length,
-        mime_type: mime_type || null,
+        mime_type: verifiedMime,
         media_id: media_id || null,
       },
     });
@@ -228,3 +244,4 @@ function getExtFromMime(mime: string): string {
   };
   return map[mime] || "";
 }
+
