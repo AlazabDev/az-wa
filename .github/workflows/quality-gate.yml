@@ -50,7 +50,7 @@ jobs:
       - name: Verify generated TanStack routes against filesystem
         run: bun run test:routes
       - name: Security regression and secret scan
-        run: node --test scripts/meta-signature.test.mjs scripts/security-contract.test.mjs scripts/security-scan.test.mjs && node scripts/security-scan.mjs
+        run: node --test scripts/meta-signature.test.mjs scripts/security-contract.test.mjs scripts/security-scan.test.mjs scripts/daftra-findings.test.mjs scripts/webhook-file-findings.test.mjs && node scripts/security-scan.mjs
       - name: Build production server
         run: bun run build
         env:
@@ -71,3 +71,4 @@ jobs:
         run: bun run typecheck
       - name: ESLint
         run: bun run lint
+
