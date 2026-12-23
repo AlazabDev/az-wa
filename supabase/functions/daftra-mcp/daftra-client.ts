@@ -86,6 +86,13 @@ function buildUrl(op: Operation, args: Dict): URL {
 }
 
 const WRITE_BODY_ALLOWLIST_OPERATION_IDS = new Set([
+  "put_expenses_id_format",
+  "put_incomes_id_format",
+  "post_clients_add_bulk_format",
+  "post_cost_center",
+  "put_cost_center_ID",
+  "post_department",
+  "put_department_id",
   "post_products_format",
   "post_taxes_format",
   "put_taxes_id_format",
@@ -166,11 +173,10 @@ function sanitizeAgainstSchema(value: unknown, schema: Dict, path: string): unkn
   return value;
 }
 
-export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Dict {
+export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Dict | unknown[] {
   if (!WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(operation.id)) {
     throw new Error("Operation does not use the selected write-body allowlist");
   }
-  if (!isObject(body)) throw new Error("Daftra write body must be an object");
 
   const bodyDefinition = isObject(operation.body) ? operation.body : null;
   const jsonDefinition = bodyDefinition && isObject(bodyDefinition["application/json"])
@@ -180,7 +186,8 @@ export function sanitizeDaftraWriteBody(operation: Operation, body: unknown): Di
   if (!schema) throw new Error("No trusted Daftra body schema is registered for this operation");
 
   const sanitized = sanitizeAgainstSchema(body, schema, operation.id);
-  if (!isObject(sanitized) || Object.keys(sanitized).length === 0) {
+  if ((!isObject(sanitized) && !Array.isArray(sanitized)) ||
+      Object.keys(sanitized).length === 0) {
     throw new Error("Daftra write body is empty");
   }
   return sanitized;
@@ -201,9 +208,16 @@ export async function callDaftra(op: Operation, args: Dict): Promise<ToolResult>
   const safeArgs = WRITE_BODY_ALLOWLIST_OPERATION_IDS.has(op.id)
     ? { ...args, body: sanitizeDaftraWriteBody(op, args.body) }
     : args;
+  if (op.id === "put_cost_center_ID") {
+    const pathParams = isObject(args.path_params) ? args.path_params : {};
+    const body = safeArgs.body;
+    if (!isObject(body) || String(body.id) !== String(pathParams.ID ?? pathParams.id)) {
+      throw new Error("Cost center body id must match the URL id");
+    }
+  }
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return toolResult("Unsupported HTTP method", true);
 
-  const isWrite = method !== "GET" || /update_|convert_to_|activate|\/lock|\/unlock|\/delete\//i.test(op.p);
+  const isWrite = method !== "GET" || op.id === "get_v2_api_apps_manager_appId_entityKey_entityId_lock" || /update_|convert_to_|activate|\/lock|\/unlock|\/delete\//i.test(op.p);
   if (isWrite && Deno.env.get("ENABLE_WRITE_TOOLS") !== "true")
     return toolResult("Write tools disabled by ENABLE_WRITE_TOOLS", true);
   if (isWrite && Deno.env.get("DRY_RUN") === "true")
@@ -256,3 +270,4 @@ export async function callDaftra(op: Operation, args: Dict): Promise<ToolResult>
     return toolResult({ error: e instanceof Error ? e.message : String(e) }, true);
   }
 }
+
