@@ -12,6 +12,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { supabaseAdmin, supabaseRuntimeAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
+import { drainOutgoingWebhookQueue } from "@/lib/webhooks/outgoing-worker.server";
 import { drainMediaQueue } from "@/lib/meta/media.server";
 import { drainWebhookQueue } from "@/lib/meta/webhook-worker.server";
 import { listWebhookSecrets, matchSignature, matchVerifyToken } from "@/lib/meta/webhook.server";
@@ -112,6 +113,7 @@ function kickWebhookWorker() {
     void (async () => {
       await drainWebhookQueue(25, workerId);
       await drainMediaQueue(25);
+      await drainOutgoingWebhookQueue(10, workerId + "-outgoing");
     })().catch((error) => {
       console.error("[AzWA webhook] immediate webhook/media drain failed", error);
     });
