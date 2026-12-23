@@ -50,9 +50,32 @@ test("file manager separates read and management permissions", () => {
 });
 
 test("production deploy is deterministic and external-secret based", () => {
-  const s = read("ecosystem.config.cjs");
+  const s = read("deploy/ecosystem.config.cjs");
   assert.match(s, /--env-file=\/etc\/az-wa\/az-wa\.env/);
   assert.match(s, /NODE_ENV:\s*"production"/);
+  const rootConfig = read("ecosystem.config.cjs");
+  assert.match(rootConfig, /require\("\.\/deploy\/ecosystem\.config\.cjs"\)/, "root PM2 config must delegate to deploy/");
+});
+
+test("no environment file is tracked by Git", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => /(^|\/)(\.env(\..+)?|[^/]+\.env)$/.test(f) && !/\.example$/.test(f));
+  assert.deepEqual(tracked, [], `Tracked env files: ${tracked.join(", ")}`);
+});
+
+test("legacy Supabase webhook/send functions are never deployed by scripts", () => {
+  const legacy = ["wa-webhook", "wa_webhook_inbound", "whatsapp-webhook", "whatsapp_webhook", "wa-send", "whatsapp-send"];
+  for (const script of ["deploy/deploy.sh", "az.sh"]) {
+    if (!existsSync(resolve(root, script))) continue;
+    const s = read(script);
+    for (const fn of legacy) {
+      assert.doesNotMatch(s, new RegExp(`functions deploy[^\\n]*\\b${fn}\\b`), `${script} deploys legacy ${fn}`);
+    }
+  }
+  const legacyDeploy = read("scripts/deploy-production.sh");
+  assert.match(legacyDeploy, /DEPRECATED/, "scripts/deploy-production.sh must stay disabled");
 });
 
 test("migration inventory is forward-only with unique timestamp prefixes", () => {

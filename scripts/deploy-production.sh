@@ -7,6 +7,14 @@
 
 set -euo pipefail
 
+# DEPRECATED: this legacy script deploys retired Supabase webhook functions, uses npm ci
+# without a package-lock.json, and points Meta at a non-canonical webhook. It is disabled.
+# Use ./deploy/deploy.sh (Bun + PM2, canonical webhook https://wa.alazab.com/webhooks/meta/whatsapp).
+if [[ "${AZWA_ALLOW_LEGACY_DEPLOY:-}" != "1" ]]; then
+  echo "DEPRECATED: use ./deploy/deploy.sh instead. See PRODUCTION.md." >&2
+  exit 78
+fi
+
 # ── الألوان ──────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BLUE='\033[0;34m'; CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'

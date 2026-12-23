@@ -1,0 +1,25 @@
+# Install as /etc/logrotate.d/az-wa
+# Rotates PM2 app logs and the wa.alazab.com nginx logs.
+/root/.pm2/logs/azwa-app-*.log /home/*/.pm2/logs/azwa-app-*.log {
+  daily
+  rotate 14
+  missingok
+  notifempty
+  compress
+  delaycompress
+  copytruncate
+  dateext
+}
+
+/var/log/nginx/wa.alazab.com.*.log {
+  daily
+  rotate 30
+  missingok
+  notifempty
+  compress
+  delaycompress
+  sharedscripts
+  postrotate
+    [ -s /run/nginx.pid ] && kill -USR1 "$(cat /run/nginx.pid)"
+  endscript
+}

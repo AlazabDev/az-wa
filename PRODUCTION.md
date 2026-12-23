@@ -5,9 +5,10 @@ This runbook applies to the unified TanStack Start application in this repositor
 ## Production sources of truth
 
 - Web/server runtime: TanStack Start + Nitro `node-server`
-- Runtime process manager: pm2 (`ecosystem.config.cjs`)
+- Runtime process manager: pm2 (`deploy/ecosystem.config.cjs`; root `ecosystem.config.cjs` only delegates to it)
 - Runtime Node version: Node.js 24
-- Dependency/build manager: Bun using `bun.lock` (or NPM)
+- Dependency/build manager: Bun (version pinned by `packageManager` in `package.json`) using `bun.lock` only — `npm ci` is not supported
+- Production environment file: `/etc/az-wa/az-wa.env` (owner `root`, mode `600`), loaded by PM2 via `--env-file`
 - Application listener: `127.0.0.1:8085`
 - Supabase project: `pmhuylckjwrongxlrgrx`
 - Canonical web host: `https://wa.alazab.com`
@@ -17,11 +18,11 @@ This runbook applies to the unified TanStack Start application in this repositor
 - Meta Graph API: `v26.0`
 - Server checkout: `/mnt/apps/az-wa`
 
-The old Supabase Edge `wa-webhook`, `wa-send`, and `wa-health` functions are legacy code and are not production entrypoints.
+The old Supabase Edge functions `wa-webhook`, `wa_webhook_inbound`, `whatsapp-webhook`, `whatsapp_webhook`, `wa-send`, `whatsapp-send`, and `wa-health` are legacy code and are not production entrypoints. Remove any deployed copies with `scripts/decommission-legacy-functions.sh` (dry-run by default).
 
 ## 1. Create production environment
 
-On the server, create `.env` from `.env.example`. It is intentionally ignored by Git.
+On the server, create `/etc/az-wa/az-wa.env` from `.env.example` (`sudo install -m 600 -o root -g root .env.example /etc/az-wa/az-wa.env`, then fill it in), or migrate existing values with `sudo ./deploy/migrate-secrets.sh`. Never keep secrets in a project-local `.env`; no `.env*` file may be tracked by Git.
 
 Required values:
 
@@ -203,13 +204,11 @@ Production checkout:
 ```bash
 cd /mnt/apps/az-wa
 git pull --ff-only
-chmod 600 .env
-npm ci
-npm run build
-pm2 start ecosystem.config.cjs
+sudo stat -c '%a %U %n' /etc/az-wa/az-wa.env   # expect: 600 root
+./deploy/deploy.sh
 ```
 
-The application consumes the existing `.env` file. Do not create `.env.production`.
+`deploy/deploy.sh` runs the preflight gates, `bun install --frozen-lockfile`, `bun run build`, and `pm2 startOrReload deploy/ecosystem.config.cjs`, with automatic rollback of `.output` on failure. The application reads `/etc/az-wa/az-wa.env`. Do not create `.env` or `.env.production` in the checkout.
 
 The generated Nitro Node server runs directly on the host under PM2 and binds only to:
 
@@ -220,7 +219,7 @@ The generated Nitro Node server runs directly on the host under PM2 and binds on
 The process management configuration is:
 
 ```text
-ecosystem.config.cjs
+deploy/ecosystem.config.cjs
 ```
 
 Useful runtime commands:
@@ -275,7 +274,7 @@ If the certificate does not yet exist, issue it before installing an SSL configu
 
 Webhook ingestion immediately attempts to drain the media queue. The protected worker endpoint is the retry/safety net.
 
-The worker must source `/mnt/apps/az-wa/.env` at runtime and send:
+The worker must read `AZWA_CRON_SECRET` from `/etc/az-wa/az-wa.env` at runtime (e.g. `set -a; . /etc/az-wa/az-wa.env; set +a` inside a root-owned script) and send:
 
 ```text
 Authorization: Bearer $AZWA_CRON_SECRET
@@ -365,7 +364,5 @@ After every gate passes, deploy with:
 
 ```bash
 cd /mnt/apps/az-wa
-npm ci
-npm run build
-pm2 restart azwa-app
+./deploy/deploy.sh
 ```
