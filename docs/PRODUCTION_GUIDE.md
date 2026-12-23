@@ -1,3 +1,6 @@
+> **متقادم (DEPRECATED):** هذا الدليل يخص نسخة SouqChat القديمة ويشير إلى دوال Supabase webhook المتقاعدة و`npm ci`. لا تستخدمه للنشر.
+> المرجع المعتمد: [`PRODUCTION.md`](../PRODUCTION.md) و`./deploy/deploy.sh`، والـ webhook الوحيد المعتمد: `https://wa.alazab.com/webhooks/meta/whatsapp`.
+
 # 🚀 SouqChat — دليل النشر الشامل للإنتاج الفعلي
 
 ## نظرة عامة على المشروع

@@ -21,7 +21,7 @@ The old Supabase Edge `wa-webhook`, `wa-send`, and `wa-health` functions are leg
 
 ## 1. Create production environment
 
-On the server, create `.env` from `.env.example`. It is intentionally ignored by Git.
+On the server, create `/etc/az-wa/az-wa.env` (owner `root`, mode `600`) from `.env.example`, or migrate existing values with `sudo ./deploy/migrate-secrets.sh`. Never keep secrets in a project-local `.env`.
 
 Required values:
 
@@ -203,11 +203,11 @@ Production checkout:
 ```bash
 cd /mnt/apps/az-wa
 git pull --ff-only
-chmod 600 .env
+sudo stat -c '%a %U %n' /etc/az-wa/az-wa.env   # expect: 600 root
 ./deploy/deploy.sh
 ```
 
-`deploy/deploy.sh` consumes the existing `.env` file. Do not create `.env.production`.
+`deploy/deploy.sh` reads `/etc/az-wa/az-wa.env` (override with `AZWA_ENV_FILE`). Do not create `.env` or `.env.production` in the checkout.
 
 The deploy script performs the production sequence in this order:
 
@@ -282,7 +282,7 @@ If the certificate does not yet exist, issue it before installing an SSL configu
 
 Webhook ingestion immediately attempts to drain the media queue. The protected worker endpoint is the retry/safety net.
 
-The worker must source `/mnt/apps/az-wa/.env` at runtime and send:
+The worker must read `AZWA_CRON_SECRET` from `/etc/az-wa/az-wa.env` at runtime and send:
 
 ```text
 Authorization: Bearer $AZWA_CRON_SECRET
