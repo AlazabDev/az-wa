@@ -1,4 +1,5 @@
 import { supabaseAdmin, supabaseRuntimeAdmin } from "@/integrations/supabase/client.server";
+import { enqueueOutgoingWebhooks } from "@/lib/webhooks/outgoing-worker.server";
 import type { Json } from "@/integrations/supabase/types";
 import { syncWabaFlows } from "./flows.server";
 import { applyTemplateWebhookChange, isTemplateWebhookField } from "./template-webhook.server";
@@ -225,6 +226,7 @@ async function processPersistedEvent(eventId: string) {
     }
   }
 
+  await enqueueOutgoingWebhooks(event.id, event.organization_id, field);
   await finalizeWebhookEvent(event.id, true, null);
   return { status: "processed" as const };
 }
