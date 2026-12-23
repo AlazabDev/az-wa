@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { minioPut, minioConfigured, MINIO_BUCKET } from "../_shared/minio.ts";
+import { validateImageMime } from "../_shared/file-signatures.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -23,6 +24,7 @@ const json = (body: unknown, status = 200) =>
 
 function b64ToBytes(b64: string) {
   const clean = b64.includes(",") ? b64.slice(b64.indexOf(",") + 1) : b64;
+  if (clean.length > Math.ceil(MAX_FILE_BYTES / 3) * 4) throw new Error("File exceeds 15 MB");
   const bin = atob(clean);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -107,12 +109,13 @@ Deno.serve(async (req) => {
 
   for (const file of (body.files ?? []).slice(0, 25)) {
     try {
-      const mime = String(file.mime ?? "image/jpeg").toLowerCase();
-      if (!mime.startsWith("image/"))
+      const declaredMime = String(file.mime ?? "image/jpeg").toLowerCase();
+      if (!declaredMime.startsWith("image/"))
         throw new Error("Current finance OCR pipeline accepts image files only");
       const bytes = b64ToBytes(String(file.data_base64 ?? ""));
       if (!bytes.length) throw new Error("ملف فارغ");
       if (bytes.length > MAX_FILE_BYTES) throw new Error("الملف أكبر من 15MB");
+      const mime = validateImageMime(bytes, declaredMime);
       const hash = await sha256Hex(bytes);
 
       const { data: dupe } = await admin
@@ -126,9 +129,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const ext = (file.file_name?.split(".").pop() ?? mime.split("/")[1] ?? "jpg")
-        .toLowerCase()
-        .slice(0, 5);
+      const ext = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
       const key = `${PREFIX}/${tenantId}/${hash}.${ext}`;
       await minioPut(key, bytes, mime);
 
@@ -207,17 +208,19 @@ Deno.serve(async (req) => {
       if (!obj.name || obj.id === null) continue;
       const path = folder ? `${folder}/${obj.name}` : obj.name;
       try {
-        const mime = String((obj.metadata as any)?.mimetype ?? "image/jpeg").toLowerCase();
-        if (!mime.startsWith("image/")) {
+        const declaredMime = String((obj.metadata as any)?.mimetype ?? "image/jpeg").toLowerCase();
+        if (!declaredMime.startsWith("image/")) {
           skipped.push(obj.name);
           continue;
         }
 
         const { data: blob, error: dlError } = await admin.storage.from(bucket).download(path);
         if (dlError || !blob) throw new Error(dlError?.message ?? "download failed");
+        if (blob.size > MAX_FILE_BYTES) throw new Error("File exceeds 15 MB");
         const bytes = new Uint8Array(await blob.arrayBuffer());
         if (!bytes.length) throw new Error("ملف فارغ");
         if (bytes.length > MAX_FILE_BYTES) throw new Error("الملف أكبر من 15MB");
+        const mime = validateImageMime(bytes, declaredMime);
         const hash = await sha256Hex(bytes);
 
         const { data: dupe } = await admin
@@ -231,7 +234,7 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        const ext = (obj.name.split(".").pop() ?? "jpg").toLowerCase().slice(0, 5);
+        const ext = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
         const key = `${PREFIX}/${tenantId}/${hash}.${ext}`;
         await minioPut(key, bytes, mime);
 
@@ -280,3 +283,4 @@ Deno.serve(async (req) => {
     next_offset: nextOffset,
   });
 });
+
