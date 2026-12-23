@@ -284,7 +284,7 @@ export async function downloadMedia(mediaRowId: string): Promise<MediaDownloadRe
     return fail("Media size mismatch", null);
   }
   const currentMetadata = objectMetadata(media.metadata);
-  const previousToken = currentMetadata.public_token;
+  const previousToken = currentMetadata["public_token"];
   const publicToken =
     typeof previousToken === "string" && /^[a-f0-9]{48}$/.test(previousToken)
       ? previousToken
