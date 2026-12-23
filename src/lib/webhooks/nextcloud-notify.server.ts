@@ -13,7 +13,9 @@ async function settingsForOrg(org: string) {
   const { data, error } = await db.from("system_settings").select("key,value")
     .eq("organization_id", org).in("key", KEYS.map((key) => "config." + key));
   if (error) throw new Error("Notification settings unavailable");
-  const map = new Map((data ?? []).map((row) => [row.key, row.value]));
+  const map = new Map<string, { value?: string; secret_reference?: string }>(
+    (data ?? []).map((row) => [String(row.key), row.value]),
+  );
   const value = (key: typeof KEYS[number]) => map.get("config." + key)?.value as string | undefined;
   return {
     enabled: value("NEXTCLOUD_NOTIFY_ENABLED") === "true",
@@ -78,8 +80,9 @@ export async function handleNextcloudNotify(request: Request): Promise<Response>
     // A single explicitly configured provider binding, not a caller-selected organization.
     const { data: bindings, error: bindingError } = await db.from("system_settings")
       .select("organization_id").eq("key", "config.NEXTCLOUD_NOTIFY_SECRET").limit(2);
-    if (bindingError || bindings?.length !== 1) return Response.json({ error: "unavailable" }, { status: 503 });
-    const org = String(bindings[0].organization_id);
+    const binding = bindings?.[0];
+    if (bindingError || bindings?.length !== 1 || !binding) return Response.json({ error: "unavailable" }, { status: 503 });
+    const org = String(binding.organization_id);
     const settings = await settingsForOrg(org);
     if (!settings.secretReference?.startsWith("vault:")) return Response.json({ error: "unavailable" }, { status: 503 });
     const { data: secret, error: secretError } = await db.rpc("backend_decrypt_secret_reference", { p_secret_reference: settings.secretReference });
