@@ -422,3 +422,108 @@ export const testStorageConnectivity = createServerFn({ method: "POST" })
     const { checkNextcloudConnection } = await import("@/lib/storage/nextcloud.server");
     return checkNextcloudConnection();
   });
+
+export type OutgoingWebhook = {
+  id: string; name: string; target_url: string; events: string[]; is_enabled: boolean;
+};
+export type OutgoingDelivery = {
+  id: string; outgoing_webhook_id: string; event_type: string; status: string;
+  attempt: number; http_status: number | null; created_at: string; delivered_at: string | null;
+};
+
+export const OUTGOING_EVENT_TYPES = [
+  "messages", "message_template_status_update", "message_template_quality_update",
+  "message_template_category_update", "account_update", "account_alerts",
+  "account_review_update", "business_capability_update", "phone_number_quality_update",
+  "phone_number_name_update", "security", "flows",
+] as const;
+
+export const loadOutgoingWebhookHub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: Record<string, never>) => input)
+  .handler(async ({ context }) => {
+    const org = await requireOrganization(context as unknown as ServerContext, "webhooks.read");
+    const { supabaseRuntimeAdmin: db } = await import("@/integrations/supabase/client.server");
+    const [endpoints, deliveries] = await Promise.all([
+      db.from("outgoing_webhooks").select("id,name,target_url,events,is_enabled")
+        .eq("organization_id", org).order("created_at", { ascending: false }),
+      db.from("outgoing_webhook_deliveries")
+        .select("id,outgoing_webhook_id,event_type,status,attempt,http_status,created_at,delivered_at")
+        .eq("organization_id", org).order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (endpoints.error || deliveries.error) throw new Error("Unable to load webhook center");
+    const permission = await (context as unknown as ServerContext).supabase.rpc(
+      "azwa_has_org_permission", { p_org_id: org, p_permission: "webhooks.manage" });
+    return { endpoints: (endpoints.data ?? []) as OutgoingWebhook[],
+      deliveries: (deliveries.data ?? []) as OutgoingDelivery[], canManage: !permission.error && permission.data === true };
+  });
+
+export const createOutgoingWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { name: string; url: string; events: string[]; secret: string }) => {
+    if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 120 ||
+        typeof input.url !== "string" || input.url.length > 2048 ||
+        typeof input.secret !== "string" || input.secret.length < 32 || input.secret.length > 256 ||
+        !Array.isArray(input.events) || !input.events.length ||
+        !input.events.every((event) => (OUTGOING_EVENT_TYPES as readonly string[]).includes(event))) {
+      throw new Error("Invalid subscription: name, HTTPS URL, events and signing secret required");
+    }
+    return { name: input.name.trim(), url: input.url.trim(), events: [...new Set(input.events)], secret: input.secret };
+  })
+  .handler(async ({ context, data }) => {
+    const org = await requireOrganization(context as unknown as ServerContext, "webhooks.manage");
+    const { resolveWebhookTarget } = await import("@/lib/webhooks/outgoing-transport.server");
+    const { supabaseRuntimeAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { url } = await resolveWebhookTarget(data.url);
+    const id = randomUUID();
+    const key = "OUTBOUND_WEBHOOK_" + id.replace(/-/g, "").toUpperCase();
+    const { error: secretError } = await db.rpc("backend_set_runtime_setting", {
+      p_key: key, p_value: data.secret, p_is_secret: true,
+      p_description: "Outgoing webhook signing secret", p_organization_id: org,
+    });
+    if (secretError) throw new Error("Unable to store signing credential");
+    const { data: setting, error: settingError } = await db.from("system_settings").select("value")
+      .eq("organization_id", org).eq("key", "config." + key).single();
+    const reference = setting?.value?.secret_reference;
+    if (settingError || typeof reference !== "string" || !reference.startsWith("vault:")) {
+      throw new Error("Signing credential not available");
+    }
+    const { error } = await db.from("outgoing_webhooks").insert({
+      id, organization_id: org, name: data.name, target_url: url.toString(),
+      events: data.events, secret_reference: reference, is_enabled: false,
+    });
+    if (error) throw new Error("Unable to save subscription");
+    return { ok: true as const };
+  });
+
+export const manageOutgoingWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { id: string; action: "enable" | "disable" | "test" }) => {
+    if (!input || typeof input.id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.id) ||
+        !["enable", "disable", "test"].includes(input.action)) throw new Error("Invalid webhook action");
+    return input;
+  })
+  .handler(async ({ context, data }) => {
+    const org = await requireOrganization(context as unknown as ServerContext, "webhooks.manage");
+    const { supabaseRuntimeAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: endpoint, error } = await db.from("outgoing_webhooks")
+      .select("id,is_enabled,target_url,secret_reference").eq("id", data.id).eq("organization_id", org).maybeSingle();
+    if (error || !endpoint) throw new Error("Subscription not found");
+    if (data.action === "test") {
+      if (!endpoint.is_enabled) throw new Error("Enable the subscription before testing");
+      const { enqueueWebhook } = await import("@/lib/webhooks/outgoing-worker.server");
+      await enqueueWebhook({ organizationId: org, endpointId: endpoint.id,
+        eventType: "webhook.test", data: { test: true } });
+    } else {
+      if (data.action === "enable") {
+        if (!endpoint.secret_reference) throw new Error("Signing credential required");
+        const { resolveWebhookTarget } = await import("@/lib/webhooks/outgoing-transport.server");
+        await resolveWebhookTarget(endpoint.target_url);
+      }
+      const { error: updateError } = await db.from("outgoing_webhooks")
+        .update({ is_enabled: data.action === "enable", updated_at: new Date().toISOString() })
+        .eq("id", data.id).eq("organization_id", org);
+      if (updateError) throw new Error("Unable to update subscription");
+    }
+    return { ok: true as const };
+  });
