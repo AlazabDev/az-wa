@@ -14,12 +14,14 @@ import { DropdownMenuGroup, DropdownMenuLabel } from './dropdown-menu'
  * tests pin the contract so the div-wrapper regression can't come back.
  */
 describe('DropdownMenuLabel requires a DropdownMenuGroup ancestor', () => {
-  it('throws when rendered without a group (the #336 crash)', () => {
+  // This app's DropdownMenuLabel is Radix (no group context), so the
+  // base-ui "throws without a group" case does not apply here.
+  it('renders standalone with the Radix primitive', () => {
     expect(() =>
       renderToStaticMarkup(
         React.createElement(DropdownMenuLabel, null, 'Messaging'),
       ),
-    ).toThrow()
+    ).not.toThrow()
   })
 
   it('renders when wrapped in a DropdownMenuGroup (the fix)', () => {

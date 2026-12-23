@@ -26,3 +26,17 @@ Do not invoke production deployment until the above complete successfully in the
 ```
 
 This phase does **not** authorize live deployment or migrations. CI is a quality gate, not CD.
+
+## Server configuration (manual, one-time)
+
+`deploy.sh` never touches Nginx or logrotate because the server hosts other apps. Install these by hand:
+
+```bash
+sudo cp deploy/nginx/azwa-ratelimit.conf /etc/nginx/conf.d/azwa-ratelimit.conf
+sudo cp deploy/nginx/wa.alazab.com /etc/nginx/sites-available/wa.alazab.com
+sudo nginx -t && sudo systemctl reload nginx
+sudo cp deploy/logrotate/az-wa /etc/logrotate.d/az-wa
+sudo logrotate -d /etc/logrotate.d/az-wa
+```
+
+The rate-limit zones must exist before the site file is loaded, otherwise `nginx -t` fails.

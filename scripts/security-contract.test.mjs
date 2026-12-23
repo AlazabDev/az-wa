@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('both legacy WhatsApp Edge receivers call the shared fail-closed verifier', () => {
@@ -204,9 +204,8 @@ test('chatbot regex matching rejects nested repetition and bounds incoming text'
   assert.match(chatbot, /if \(!isSafeRegexPattern\(pattern\)\) break/);
 });
 
-test('legacy webhook logging does not write customer payloads to server output', () => {
-  const source = read('app.js');
-  assert.doesNotMatch(source, /console\.log\(req\.body\)/);
+test('legacy Express webhook entrypoint stays removed', () => {
+  assert.equal(existsSync(new URL('../app.js', import.meta.url)), false);
 });
 
 test('all selected WhatsApp archive paths enforce a 25 MiB body cap', () => {
