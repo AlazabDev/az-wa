@@ -56,3 +56,10 @@ test('broadcast parameters can only select server-resolved contact fields', () =
   assert.match(active,/Recipient must be an existing contact in this organization/);
   assert.doesNotMatch(active,/Only organization administrators may message a new recipient/);
 });
+
+test('legacy credentials readiness is gated by the organization health permission', () => {
+  const source=read('supabase/functions/wa-health/index.ts');
+  assert.match(source,/getAuthenticatedUser\(req\)/);
+  assert.ok(source.indexOf('hasOrganizationPermission(user, organizationId, "health.read")')<source.indexOf('const envStatus'));
+  assert.match(source,/"Cache-Control": "no-store"/);
+});
