@@ -2,9 +2,30 @@ import { supabaseAdmin, supabaseRuntimeAdmin as db } from "@/integrations/supaba
 import { sendSignedWebhook } from "./outgoing-transport.server";
 
 const QUEUE = "webhook-delivery";
-type Job = { id: string; organization_id: string; attempt: number; payload: {
+type JobPayload = {
   endpoint_id: string; event_type: string; event_id?: string; data?: unknown;
-} };
+};
+type Job = { id: string; organization_id: string; attempt: number; payload: JobPayload };
+
+function parseJobPayload(value: unknown): JobPayload {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid outgoing webhook job payload");
+  }
+  const record = value as Record<string, unknown>;
+  const endpointId = record["endpoint_id"];
+  const eventType = record["event_type"];
+  const eventId = record["event_id"];
+  if (typeof endpointId !== "string" || !endpointId ||
+      typeof eventType !== "string" || !eventType ||
+      (eventId !== undefined && (typeof eventId !== "string" || !eventId))) {
+    throw new Error("Invalid outgoing webhook job payload");
+  }
+  return {
+    endpoint_id: endpointId, event_type: eventType,
+    ...(typeof eventId === "string" ? { event_id: eventId } : {}),
+    data: record["data"],
+  };
+}
 
 export async function enqueueWebhook(input: {
   organizationId: string; endpointId: string; eventType: string; eventId?: string; data?: unknown;
@@ -95,9 +116,12 @@ export async function drainOutgoingWebhookQueue(limit = 10, workerId = "outgoing
   });
   if (error) throw new Error("Unable to claim outgoing webhook jobs");
   const results = [];
-  for (const job of (Array.isArray(data) ? data : []) as Job[]) {
+  for (const job of (Array.isArray(data) ? data : [])) {
     try {
-      const status = await deliver(job);
+      const status = await deliver({
+        id: job.id, organization_id: job.organization_id, attempt: job.attempt,
+        payload: parseJobPayload(job.payload),
+      });
       const { error: completionError } = await supabaseAdmin.rpc("backend_complete_job", { p_job_id: job.id });
       if (completionError) throw new Error("Unable to complete delivery job");
       results.push({ id: job.id, status });
