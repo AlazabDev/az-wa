@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/public/files/$token")({
         const { data: media } = await supabaseAdmin
           .from("media")
           .select("storage_provider, storage_path, mime_type, filename")
+          .eq("download_status", "downloaded")
           .eq("metadata->>public_token", token)
           .maybeSingle();
         if (!media?.storage_path) return new Response("Not found", { status: 404 });
@@ -22,10 +23,17 @@ export const Route = createFileRoute("/api/public/files/$token")({
           /["\r\n\\]/g,
           "",
         );
+        const mime = media.mime_type ?? "application/octet-stream";
+        const inlineSafe = /^(image\/(jpeg|png|webp|gif|bmp|tiff|heic|heif)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|application\/pdf|text\/plain)$/.test(mime);
+        const disposition = download || !inlineSafe ? "attachment" : "inline";
+        const fallbackName = name.replace(/[^\x20-\x7E]/g, "_");
+        const encodedName = encodeURIComponent(name).replace(/['()*]/g, (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase());
         const baseHeaders: Record<string, string> = {
-          "Content-Type": media.mime_type ?? "application/octet-stream",
-          "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${name}"`,
-          "Cache-Control": "public, max-age=31536000, immutable",
+          "Content-Type": inlineSafe ? mime : "application/octet-stream",
+          "Content-Disposition": `${disposition}; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
+          "Cache-Control": "private, no-store",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "sandbox; default-src 'none'",
           "X-Content-Type-Options": "nosniff",
         };
 
